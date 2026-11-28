@@ -82,6 +82,15 @@
 html[data-theme="light"] #lrMenuToggle,html[data-theme="light"] #lrMenu,html[data-theme="light"] #lrDialog{background:#f1f6fc;color:#24477e;border-color:#91b3dc}html[data-theme="light"] #lrDialog h2{color:#24477e}html[data-theme="light"] #lrDialog button{background:#dbeafe;color:#24477e}
 @media(max-width:600px){#lrMenuToggle{width:34px;height:34px;font-size:20px}.radio-top .header-logo{width:clamp(65px,19vw,100px)}}
 </style>
+<style>
+#lrMenuToggle:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.5)}
+#lrDialog details img{display:block;max-width:100%;height:auto;margin:10px auto;border-radius:9px;border:1px solid #709acd}
+#lrSpotTour[hidden]{display:none!important}#lrSpotTour{position:fixed;inset:0;z-index:100000;overflow:hidden;isolation:isolate}
+#lrSpotHole{position:absolute;border:2px solid #f5ce76;border-radius:12px;box-shadow:0 0 0 200vmax rgba(2,8,23,.78),inset 0 0 10px #f5ce7644;pointer-events:none;box-sizing:border-box}
+#lrSpotBox{position:absolute;width:min(360px,calc(100% - 24px));box-sizing:border-box;max-height:45dvh;overflow:auto;padding:16px;border:1px solid #e8bd69;border-radius:14px;background:#193458;color:#eef5ff;box-shadow:0 8px 26px #0006}
+#lrSpotBox h3{margin:6px 0;color:#f3cc76}#lrSpotBox p{margin:8px 0;line-height:1.45}#lrSpotCount{color:#f3cc76;font-size:12px;font-weight:bold}#lrSpotBox footer{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:12px}#lrSpotBox button{border:1px solid #709acd;border-radius:8px;background:#284c78;color:white;font:inherit;padding:8px;cursor:pointer}#lrSpotBox button:disabled{opacity:.45}#lrSpotNext{background:#e8bd69!important;color:#142b52!important}
+html[data-theme="light"] #lrSpotBox{background:#f1f6fc;color:#24477e}html[data-theme="light"] #lrSpotBox h3,html[data-theme="light"] #lrSpotCount{color:#24477e}
+</style>
 </head>
 
 <body class="power-off">
@@ -1038,6 +1047,7 @@ html[data-theme="light"] #lrMenuToggle,html[data-theme="light"] #lrMenu,html[dat
   <script src="./maintenance.js?v=2"></script>
   <script src="./script.js?v=26"></script>
   <script type="module" src="./online.js?v=2"></script>
+<div id="lrSpotTour" hidden><div id="lrSpotHole"></div><section id="lrSpotBox" role="dialog" aria-modal="true" aria-labelledby="lrSpotTitle"><span id="lrSpotCount"></span><h3 id="lrSpotTitle"></h3><p id="lrSpotText"></p><footer><button type="button" id="lrSpotClose">Salir</button><button type="button" id="lrSpotPrev">Anterior</button><button type="button" id="lrSpotNext">Siguiente</button></footer></section></div>
 <dialog id="lrDialog" aria-labelledby="lrTitle"><button id="lrClose" type="button" aria-label="Cerrar">×</button><h2 id="lrTitle"></h2><div id="lrContent"></div></dialog>
 <script>
 (()=>{
@@ -1051,16 +1061,35 @@ const faq=[
 ['📺 ¿Cómo escucho la radio en mi Smart TV?','Si disponés de un televisor o dispositivo compatible con Google Cast, conectá ambos dispositivos a la misma red Wi-Fi, presioná el icono de Chromecast y seleccioná el dispositivo en el que querés escuchar la radio.']
 ];
 function setMenu(open){menu.hidden=!open;toggle.textContent=open?'×':'☰';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')}
-toggle.addEventListener('click',()=>setMenu(menu.hidden));
+toggle.addEventListener('click',()=>{if(!toggle.disabled)setMenu(menu.hidden)});
 document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))setMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);toggle.focus()}});
 document.getElementById('lrClose').addEventListener('click',()=>dialog.close());
-dialog.addEventListener('close',()=>toggle.focus());
+dialog.addEventListener('close',()=>{if(spot.hidden&&!toggle.disabled)toggle.focus()});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 dialog.addEventListener('wheel',e=>{if(!e.ctrlKey){e.stopImmediatePropagation();e.preventDefault();dialog.scrollTop+=e.deltaY}},{passive:false});
 function p(t){const el=document.createElement('p');el.textContent=t;return el}
-function help(){title.textContent='Ayuda | La Roca Online';content.replaceChildren(p('Encontrá respuestas a las preguntas más frecuentes.'));for(const [q,a] of faq){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=q;d.append(s,p(a));d.addEventListener('toggle',()=>{if(d.open)for(const other of content.querySelectorAll('details'))if(other!==d)other.open=false});content.append(d)}const tour=document.createElement('button');tour.type='button';tour.textContent='🧭 Iniciar tour guiado';tour.addEventListener('click',()=>{let i=0;function step(){title.textContent='Tour guiado · '+(i+1)+' de '+faq.length;content.replaceChildren(p(faq[i][0]),p(faq[i][1]));const back=document.createElement('button'),next=document.createElement('button');back.textContent=i?'Anterior':'Volver a Ayuda';next.textContent=i===faq.length-1?'Finalizar':'Siguiente';back.addEventListener('click',()=>{if(i){i--;step()}else help()});next.addEventListener('click',()=>{if(i<faq.length-1){i++;step()}else help()});content.append(back,next)}step()});content.append(tour)}
+function help(){title.textContent='Ayuda | La Roca Online';content.replaceChildren(p('Encontrá respuestas a las preguntas más frecuentes.'));for(const [i,[q,a]] of faq.entries()){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=q;d.append(s,p(a));addFaqImages(d,i);d.addEventListener('toggle',()=>{if(d.open)for(const other of content.querySelectorAll('details'))if(other!==d)other.open=false});content.append(d)}const tour=document.createElement('button');tour.type='button';tour.textContent='🧭 Iniciar tour guiado';tour.addEventListener('click',startSpot);content.append(tour)}
 async function news(){title.textContent='Novedades e información';const status=p('Cargando novedades…');content.replaceChildren(status);try{const url=new URL('https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec');url.searchParams.set('accion','getInfo');url.searchParams.set('_',Date.now());const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!data.ok||typeof data.info!=='string')throw Error();status.textContent=data.info.trim()?data.info:'Por el momento no hay novedades.'}catch{status.textContent='No se pudieron cargar las novedades. Intentá nuevamente.'}}
+const spot=document.getElementById('lrSpotTour'),hole=document.getElementById('lrSpotHole'),box=document.getElementById('lrSpotBox'),prev=document.getElementById('lrSpotPrev'),next=document.getElementById('lrSpotNext');
+const steps=[['#powerBtn','Encendido','Encendé o apagá la radio desde este botón.'],['#playBtn','Reproducción','Pausá o reanudá la transmisión.'],['.volume-panel','Volumen','Deslizá la barra para ajustar el volumen.'],['#messagesToggleBtn','Mensajes','Leé y compartí mensajes y fotografías.'],['.cast-slot','Chromecast','Enviá la radio a un dispositivo compatible.'],['#themeSwitch','Apariencia','Alterná entre modo claro y oscuro.'],['.online-counter','Personas online','Consultá cuántas personas están conectadas.'],['#donationToggle','Donaciones','Consultá los datos para colaborar voluntariamente.'],['#lrMenuToggle','Menú','Accedé a Ayuda y Novedades e información.']];
+let activeSteps=[],stepIndex=0;
+function endSpot(){if(spot.hidden)return;spot.hidden=true;document.querySelector('.app-shell').inert=false;if(!toggle.disabled)toggle.focus()}
+function positionSpot(){if(spot.hidden)return;const el=activeSteps[stepIndex]?.el;if(!el)return;const r=el.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight,m=6;const l=Math.max(0,r.left-m),t=Math.max(0,r.top-m),right=Math.min(w,r.right+m),bottom=Math.min(h,r.bottom+m);Object.assign(hole.style,{left:l+'px',top:t+'px',width:Math.max(0,right-l)+'px',height:Math.max(0,bottom-t)+'px'});const bw=box.offsetWidth,bh=box.offsetHeight;let y=bottom+12;if(y+bh>h-12)y=t-bh-12;y=Math.max(12,Math.min(h-bh-12,y));Object.assign(box.style,{top:y+'px',left:Math.max(12,Math.min(w-bw-12,l))+'px'})}
+function showSpot(){const st=activeSteps[stepIndex];if(!st)return endSpot();st.el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});document.getElementById('lrSpotCount').textContent='Paso '+(stepIndex+1)+' de '+activeSteps.length;document.getElementById('lrSpotTitle').textContent=st.title;document.getElementById('lrSpotText').textContent=st.text;prev.disabled=stepIndex===0;next.textContent=stepIndex===activeSteps.length-1?'Finalizar':'Siguiente';positionSpot();requestAnimationFrame(positionSpot)}
+function startSpot(){if(toggle.disabled)return;activeSteps=steps.map(([sel,title,text])=>({el:document.querySelector(sel),title,text})).filter(st=>st.el&&st.el.getBoundingClientRect().width&&st.el.getBoundingClientRect().height);if(!activeSteps.length)return;dialog.close();setMenu(false);stepIndex=0;spot.hidden=false;document.querySelector('.app-shell').inert=true;showSpot();next.focus({preventScroll:true})}
+prev.addEventListener('click',()=>{if(stepIndex>0){stepIndex--;showSpot()}});
+next.addEventListener('click',()=>{if(stepIndex<activeSteps.length-1){stepIndex++;showSpot()}else endSpot()});
+document.getElementById('lrSpotClose').addEventListener('click',endSpot);
+spot.addEventListener('click',e=>{if(e.target===spot)endSpot()});
+window.addEventListener('resize',positionSpot);window.addEventListener('scroll',positionSpot,true);
+spot.addEventListener('wheel',e=>{e.stopPropagation();if(!box.contains(e.target))e.preventDefault()},{passive:false});
+document.addEventListener('keydown',e=>{if(spot.hidden)return;if(e.key==='Escape'){e.preventDefault();endSpot()}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const i=buttons.indexOf(document.activeElement);e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()}});
+function syncMenuPower(){toggle.disabled=['power-off','maintenance-checking','maintenance-active'].some(c=>document.body.classList.contains(c));toggle.title=toggle.disabled?'Encendé la radio para abrir el menú':'Menú';if(toggle.disabled){setMenu(false);if(dialog.open)dialog.close();endSpot()}}
+new MutationObserver(syncMenuPower).observe(document.body,{attributes:true,attributeFilter:['class']});syncMenuPower();
+const faqImages={0:[['instalar-app.webp','Botón Instalar']],2:[['tema-claro.webp','Modo claro'],['tema-oscuro.webp','Modo oscuro']],4:[['escribir-mensaje.webp','Botón Escribir mensaje'],['formulario-mensaje.webp','Formulario de mensaje']]};
+function addFaqImages(d,i){for(const [file,alt] of faqImages[i]||[]){const img=document.createElement('img');img.alt=alt;img.loading='lazy';img.addEventListener('error',()=>img.remove(),{once:true});img.src='./assets/ayuda/'+file;d.append(img)}}
+
 menu.querySelectorAll('[data-lr-page]').forEach(b=>b.addEventListener('click',()=>{setMenu(false);if(b.dataset.lrPage==='help')help();else void news();dialog.showModal()}));
 })();
 </script>
