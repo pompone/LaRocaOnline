@@ -72,6 +72,16 @@
 
     #messagesList { overscroll-behavior: contain; }
   </style>
+<style>
+#lrMenuToggle{flex:none;width:42px;height:42px;border:1px solid #7799c0;border-radius:12px;background:#274a74;color:#fff;font-size:24px;cursor:pointer}
+#lrMenu[hidden]{display:none!important}
+#lrMenu{position:absolute;right:0;top:54px;width:min(310px,100%);z-index:30;padding:10px;background:#132b48;color:#e5efff;border:1px solid #53769e;border-radius:14px;box-shadow:0 12px 28px #0005}
+#lrMenu button{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:transparent;color:inherit;border:0;padding:12px 8px;font:inherit;cursor:pointer}
+#lrMenu button+button{border-top:1px solid #7799c055}#lrMenu button:disabled{opacity:.5;cursor:not-allowed}#lrMenu small{display:block;font-size:12px;opacity:.8}#lrMenu .lrIcon{font-size:23px;width:30px;text-align:center;flex:none}
+#lrDialog{width:min(540px,calc(100% - 24px));max-height:85dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #53769e;border-radius:16px;padding:20px;background:#193458;color:#e5efff;box-sizing:border-box}#lrDialog::backdrop{background:#0008}#lrDialog h2{color:#f3cc76;font-size:1.25rem;margin:0 0 16px}#lrDialog details{border:1px solid #4a6a92;border-radius:10px;padding:12px;margin:8px 0}#lrDialog summary{cursor:pointer;font-weight:600}#lrDialog p{white-space:pre-wrap;line-height:1.5;margin:10px 0}#lrDialog button{font:inherit;color:inherit;background:#284c78;border:1px solid #709acd;border-radius:8px;padding:8px 12px;cursor:pointer}#lrClose{float:right}
+html[data-theme="light"] #lrMenuToggle,html[data-theme="light"] #lrMenu,html[data-theme="light"] #lrDialog{background:#f1f6fc;color:#24477e;border-color:#91b3dc}html[data-theme="light"] #lrDialog h2{color:#24477e}html[data-theme="light"] #lrDialog button{background:#dbeafe;color:#24477e}
+@media(max-width:600px){#lrMenuToggle{width:34px;height:34px;font-size:20px}.radio-top .header-logo{width:clamp(65px,19vw,100px)}}
+</style>
 </head>
 
 <body class="power-off">
@@ -99,6 +109,7 @@
             <span class="theme-switch-icon" aria-hidden="true">☾</span>
             <span class="theme-switch-thumb" aria-hidden="true"></span>
           </button>
+<button id="lrMenuToggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="lrMenu">☰</button>
         <button
           id="powerBtn"
           class="icon-btn power"
@@ -113,6 +124,11 @@
           </svg>
         </button>
         </div>
+<nav id="lrMenu" aria-label="Menú de La Roca Online" hidden>
+<button type="button" data-lr-page="help"><span class="lrIcon" style="color:#60a5fa">❔</span><span><strong>Ayuda</strong><small>Preguntas frecuentes y tour guiado</small></span></button>
+<button type="button" data-lr-page="news"><span class="lrIcon" style="color:#fbbf24">📣</span><span><strong>Novedades e información</strong><small>Comunicados de nuestra radio</small></span></button>
+<button type="button" disabled><span class="lrIcon" style="color:#a78bfa">🔔</span><span><strong>Notificaciones</strong><small>Próximamente</small></span></button>
+</nav>
         <button id="installAppBtn" type="button" hidden
           aria-label="Instalar La Roca Online"
           title="Instalar La Roca Online">
@@ -1022,5 +1038,31 @@
   <script src="./maintenance.js?v=2"></script>
   <script src="./script.js?v=26"></script>
   <script type="module" src="./online.js?v=2"></script>
+<dialog id="lrDialog" aria-labelledby="lrTitle"><button id="lrClose" type="button" aria-label="Cerrar">×</button><h2 id="lrTitle"></h2><div id="lrContent"></div></dialog>
+<script>
+(()=>{
+const toggle=document.getElementById('lrMenuToggle'),menu=document.getElementById('lrMenu'),dialog=document.getElementById('lrDialog'),title=document.getElementById('lrTitle'),content=document.getElementById('lrContent');
+const faq=[
+['⬇️ ¿Cómo instalo La Roca Online?','Presioná el botón amarillo «Instalar», confirmá la instalación y buscá el icono de La Roca Online en tu dispositivo. No necesitás descargarla desde una tienda de aplicaciones. Si el botón no aparece, es posible que ya esté instalada o que tu navegador requiera una instalación manual.'],
+['🔄 ¿Cómo actualizo la aplicación si hay una nueva versión?','Una vez instalada La Roca Online, las actualizaciones y las nuevas funcionalidades se incorporarán automáticamente. No es necesario descargar ni instalar nuevamente la aplicación. En algunos casos, puede ser necesario cerrarla y volver a abrirla para visualizar los cambios.'],
+['☀️ ¿Cómo cambio de tema?','Con la radio encendida, utilizá el interruptor ubicado en la parte superior de la aplicación para alternar entre el modo claro y el modo oscuro. El cambio se aplica automáticamente, sin interrumpir la transmisión.'],
+['📶 ¿Qué pasa si se corta la transmisión?','En la parte superior de la aplicación encontrarás un indicador que informa el estado de la transmisión. Si se produce una interrupción, La Roca Online intentará restablecer automáticamente la conexión después de unos segundos. Si el problema persiste, verificá tu conexión a Internet.'],
+['💬 ¿Cómo envío un mensaje?','Ingresá en la sección Mensajes y presioná «Escribir mensaje». Completá tu nombre y escribí tu mensaje. Opcionalmente, podés adjuntar una fotografía desde «Galería» y agregar emojis. Finalmente, presioná «Enviar mensaje». Los mensajes se publican automáticamente, por eso te pedimos escribir con respeto.'],
+['📺 ¿Cómo escucho la radio en mi Smart TV?','Si disponés de un televisor o dispositivo compatible con Google Cast, conectá ambos dispositivos a la misma red Wi-Fi, presioná el icono de Chromecast y seleccioná el dispositivo en el que querés escuchar la radio.']
+];
+function setMenu(open){menu.hidden=!open;toggle.textContent=open?'×':'☰';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')}
+toggle.addEventListener('click',()=>setMenu(menu.hidden));
+document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))setMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);toggle.focus()}});
+document.getElementById('lrClose').addEventListener('click',()=>dialog.close());
+dialog.addEventListener('close',()=>toggle.focus());
+dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+dialog.addEventListener('wheel',e=>{if(!e.ctrlKey){e.stopImmediatePropagation();e.preventDefault();dialog.scrollTop+=e.deltaY}},{passive:false});
+function p(t){const el=document.createElement('p');el.textContent=t;return el}
+function help(){title.textContent='Ayuda | La Roca Online';content.replaceChildren(p('Encontrá respuestas a las preguntas más frecuentes.'));for(const [q,a] of faq){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=q;d.append(s,p(a));d.addEventListener('toggle',()=>{if(d.open)for(const other of content.querySelectorAll('details'))if(other!==d)other.open=false});content.append(d)}const tour=document.createElement('button');tour.type='button';tour.textContent='🧭 Iniciar tour guiado';tour.addEventListener('click',()=>{let i=0;function step(){title.textContent='Tour guiado · '+(i+1)+' de '+faq.length;content.replaceChildren(p(faq[i][0]),p(faq[i][1]));const back=document.createElement('button'),next=document.createElement('button');back.textContent=i?'Anterior':'Volver a Ayuda';next.textContent=i===faq.length-1?'Finalizar':'Siguiente';back.addEventListener('click',()=>{if(i){i--;step()}else help()});next.addEventListener('click',()=>{if(i<faq.length-1){i++;step()}else help()});content.append(back,next)}step()});content.append(tour)}
+async function news(){title.textContent='Novedades e información';const status=p('Cargando novedades…');content.replaceChildren(status);try{const url=new URL('https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec');url.searchParams.set('accion','getInfo');url.searchParams.set('_',Date.now());const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!data.ok||typeof data.info!=='string')throw Error();status.textContent=data.info.trim()?data.info:'Por el momento no hay novedades.'}catch{status.textContent='No se pudieron cargar las novedades. Intentá nuevamente.'}}
+menu.querySelectorAll('[data-lr-page]').forEach(b=>b.addEventListener('click',()=>{setMenu(false);if(b.dataset.lrPage==='help')help();else void news();dialog.showModal()}));
+})();
+</script>
 </body>
 </html>
