@@ -1,4 +1,4 @@
-const CACHE_NAME = "la-roca-v54";
+const CACHE_NAME = "la-roca-v55";
 
 const ASSETS = [
   "./",
