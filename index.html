@@ -99,6 +99,14 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:is(:hover,:focus-visible){
 html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;outline-color:#c89532;box-shadow:inset 0 1px 5px #24477e22}
 @media(prefers-reduced-motion:reduce){#lrMenu button[data-lr-page]{transition:none;transform:none!important}}
 </style>
+<style>
+.msg-length-hint{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:#b7cee9;font-variant-numeric:tabular-nums}
+.msg-length-track{height:5px;background:#ffffff22;border-radius:99px;overflow:hidden;margin-bottom:6px}
+#messageLengthBar{height:100%;width:0;background:#60a5fa;border-radius:99px;transition:width .15s,background .15s}
+.msg-length-hint[data-level="near"]{color:#fbbf24}.msg-length-hint[data-level="full"]{color:#ff9292}
+html[data-theme="light"] .msg-length-hint{color:#45658e}html[data-theme="light"] .msg-length-track{background:#24477e25}html[data-theme="light"] .msg-length-hint[data-level="near"]{color:#986000}html[data-theme="light"] .msg-length-hint[data-level="full"]{color:#b91c1c}
+@media(prefers-reduced-motion:reduce){#messageLengthBar{transition:none}}
+</style>
 </head>
 
 <body class="power-off">
@@ -339,7 +347,9 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
             <label for="messageName">Tu nombre</label>
             <input id="messageName" type="text" placeholder="Escribí tu nombre" maxlength="40" required />
             <label for="messageText">Tu mensaje</label>
-            <textarea id="messageText" rows="3" placeholder="Escribí tu mensaje" maxlength="500"></textarea>
+            <textarea id="messageText" rows="3" placeholder="Escribí tu mensaje" maxlength="250" aria-describedby="messageLengthHint"></textarea>
+            <div id="messageLengthHint" class="msg-length-hint"><span id="messageLengthLabel">Máximo 250 caracteres</span><span id="messageLengthCount">0/250</span></div>
+            <div class="msg-length-track" aria-hidden="true"><div id="messageLengthBar"></div></div>
             <label for="messagePhoto">Fotografía (opcional)</label>
             <div class="message-photo-choices">
               <label class="message-photo-choice" for="messagePhoto">🖼️ Galería</label>
@@ -712,6 +722,16 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
       messagesList.scrollTop = previousScroll;
       updateMoreButton();
     }
+    async function messageRequestWithTimeout(url, options, timeout, parseJson = false) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        const response = await fetch(url, {...options, signal: controller.signal});
+        if (!parseJson) return response;
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      } finally { clearTimeout(timer); }
+    }
     async function loadMessages(force = false) {
       if (!force && messagesUpdatedAt && Date.now() - messagesUpdatedAt < MESSAGE_CACHE_TTL) {
         renderMessages();
@@ -732,9 +752,7 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
           url.searchParams.set("numero", String(requestedPage));
           url.searchParams.set("limite", String(MESSAGES_PAGE_SIZE));
           url.searchParams.set("_", String(Date.now()));
-          const response = await fetch(url.toString(), {cache:"no-store"});
-          if (!response.ok) throw new Error("HTTP " + response.status);
-          const data = await response.json();
+          const data = await messageRequestWithTimeout(url.toString(), {cache:"no-store"}, 10000, true);
           if (!data.ok || !Array.isArray(data.mensajes) || typeof data.hayMas !== "boolean" || data.pagina !== requestedPage) {
             throw new Error("Respuesta de paginación inválida");
           }
@@ -777,6 +795,20 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
     messagesBackPageBtn.addEventListener("click", () => { void goToMessagesPage(messagesPage - 1); });
     const messageName = document.getElementById("messageName");
     const messageText = document.getElementById("messageText");
+    const messageLimit = 250;
+    function updateMessageLength() {
+      const n = messageText.value.length;
+      const full = n >= messageLimit;
+      const near = n >= Math.ceil(messageLimit * .88);
+      document.getElementById("messageLengthCount").textContent = n + "/" + messageLimit;
+      document.getElementById("messageLengthLabel").textContent = full ? "Límite alcanzado" : "Máximo " + messageLimit + " caracteres";
+      document.getElementById("messageLengthHint").dataset.level = full ? "full" : near ? "near" : "normal";
+      const bar = document.getElementById("messageLengthBar");
+      bar.style.width = Math.min(100, n / messageLimit * 100) + "%";
+      bar.style.background = full ? "#ef4444" : near ? "#fbbf24" : "#60a5fa";
+    }
+    messageText.addEventListener("input", updateMessageLength);
+    updateMessageLength();
     const messageSendBtn = document.getElementById("messageSendBtn");
     const messageSendStatus = document.getElementById("messageSendStatus");
     const messageSuccessOverlay = document.getElementById("messageSuccessOverlay");
@@ -795,6 +827,7 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
         const newText = messageText.value.slice(0,start) + emoji + messageText.value.slice(end);
         if (newText.length > messageText.maxLength) return;
         messageText.value = newText;
+        updateMessageLength();
         const cursor = start + emoji.length;
         messageText.focus();
         messageText.setSelectionRange(cursor,cursor);
@@ -812,7 +845,15 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
       const usuario = messageName.value.trim();
       const mensaje = messageText.value.trim();
       messageName.setCustomValidity(usuario ? "" : "Ingresá tu nombre");
-      messageText.setCustomValidity(mensaje || preparedPhoto ? "" : "Ingresá un mensaje o adjuntá una fotografía");
+      const tooLong = messageText.value.length > messageLimit;
+      messageText.setCustomValidity(tooLong ? "El mensaje supera los " + messageLimit + " caracteres." : mensaje || preparedPhoto ? "" : "Ingresá un mensaje o adjuntá una fotografía");
+      if (tooLong) {
+        messageText.setAttribute("aria-invalid", "true");
+        messageSendStatus.textContent = "El mensaje supera los " + messageLimit + " caracteres.";
+        messageSendStatus.style.color = "#ffb8b8";
+        updateMessageLength();
+        return false;
+      }
       messageName.setAttribute("aria-invalid", String(!usuario));
       messageText.setAttribute("aria-invalid", String(!mensaje));
       if (!usuario && !mensaje && !preparedPhoto) messageSendStatus.textContent = "Ingresá tu nombre y un mensaje o fotografía.";
@@ -854,17 +895,18 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
       messageSendStatus.classList.add("is-sending");
       try {
         // La respuesta no-cors es opaca: confirmar con el listado GET si aparece.
-        await fetch(messagesApi, {
+        await messageRequestWithTimeout(messagesApi, {
           method: "POST",
           mode: "no-cors",
           headers: {"Content-Type": "text/plain;charset=UTF-8"},
           body: JSON.stringify({usuario, mensaje, ...(photoToSend ? {foto:{mime:photoToSend.mime,base64:photoToSend.base64}} : {})})
-        });
+        }, 15000);
         messagesPage = 0;
         messagesUpdatedAt = 0;
         // El POST es opaco; verificar por lectura pública con reintentos.
         let confirmed = false;
-        for (let attempt = 0; attempt < 10 && !confirmed; attempt++) {
+        const confirmationDeadline = Date.now() + 20000;
+        for (let attempt = 0; attempt < 10 && !confirmed && Date.now() < confirmationDeadline; attempt++) {
           if (attempt) await new Promise(resolve => setTimeout(resolve, 1500));
           messagesUpdatedAt = 0;
           await loadMessages(true);
@@ -886,6 +928,7 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
           await new Promise(resolve => setTimeout(resolve, 2200));
           messageSuccessOverlay.hidden = true;
           messageText.value = "";
+          updateMessageLength();
           if (preparedPhoto) URL.revokeObjectURL(preparedPhoto.preview);
           clearMessagePhoto();
           showMessagesView(false);
@@ -894,7 +937,7 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
         messageSendStatus.classList.remove("is-sending");
         console.warn("No se pudo enviar el mensaje", error);
         messageSendStatus.style.color = "#ffb8b8";
-        messageSendStatus.textContent = "No se pudo enviar. Revisá tu conexión e intentá otra vez.";
+        messageSendStatus.textContent = "No pudimos confirmar el envío. Revisá la bandeja antes de volver a enviarlo.";
       } finally {
         messageSendStatus.classList.remove("is-sending");
         sendingMessage = false;
