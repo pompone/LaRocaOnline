@@ -107,6 +107,20 @@ html[data-theme="light"] #lrMenu button[data-lr-page]:active{background:#c6dcf5;
 html[data-theme="light"] .msg-length-hint{color:#45658e}html[data-theme="light"] .msg-length-track{background:#24477e25}html[data-theme="light"] .msg-length-hint[data-level="near"]{color:#986000}html[data-theme="light"] .msg-length-hint[data-level="full"]{color:#b91c1c}
 @media(prefers-reduced-motion:reduce){#messageLengthBar{transition:none}}
 </style>
+<style>
+#lrMenuToggle,#lrMenu [data-lr-page="news"]{position:relative}
+#lrMenuToggle.lr-unread::after,#lrMenu [data-lr-page="news"].lr-unread::after{content:"";position:absolute;right:0;top:0;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #fff;animation:lrNewsPulse 1.7s infinite;pointer-events:none}
+#lrMenu [data-lr-page="news"].lr-unread::after{right:10px;top:10px}
+@keyframes lrNewsPulse{0%,100%{box-shadow:0 0 0 2px #ef444488}50%{box-shadow:0 0 0 6px #ef444400}}
+@media(prefers-reduced-motion:reduce){#lrMenuToggle.lr-unread::after,#lrMenu [data-lr-page="news"].lr-unread::after{animation:none}}
+#lrContent .lr-news-body{overflow-wrap:anywhere;white-space:normal;line-height:1.55;min-width:0}
+#lrContent .lr-news-body img{display:block;max-width:100%;height:auto;margin:.75rem auto;border-radius:8px}
+#lrContent .lr-news-body p{margin:.5em 0;white-space:pre-wrap}
+#lrContent .lr-news-body a{color:#7dd3fc;text-decoration:underline}
+html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
+#lrContent .lr-news-body h1{font-size:1.7em}#lrContent .lr-news-body h2{font-size:1.45em}#lrContent .lr-news-body h3{font-size:1.2em}
+#lrContent .lr-news-body ul,#lrContent .lr-news-body ol{padding-inline-start:1.5em}
+</style>
 </head>
 
 <body class="power-off">
@@ -1111,7 +1125,7 @@ const faq=[
 ['💬 ¿Cómo envío un mensaje?','Ingresá en la sección Mensajes y presioná «Escribir mensaje». Completá tu nombre y escribí tu mensaje. Opcionalmente, podés adjuntar una fotografía desde «Galería» y agregar emojis. Finalmente, presioná «Enviar mensaje». Los mensajes se publican automáticamente, por eso te pedimos escribir con respeto.'],
 ['📺 ¿Cómo escucho la radio en mi Smart TV?','Si disponés de un televisor o dispositivo compatible con Google Cast, conectá ambos dispositivos a la misma red Wi-Fi, presioná el icono de Chromecast y seleccioná el dispositivo en el que querés escuchar la radio.']
 ];
-function setMenu(open){menu.hidden=!open;toggle.textContent=open?'×':'☰';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')}
+function setMenu(open){menu.hidden=!open;toggle.textContent=open?'×':'☰';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',(open?'Cerrar menú':'Abrir menú')+(toggle.classList.contains('lr-unread')?', hay novedades no leídas':''))}
 toggle.addEventListener('click',()=>{if(!toggle.disabled)setMenu(menu.hidden)});
 document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))setMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);toggle.focus()}});
@@ -1121,7 +1135,85 @@ dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoun
 dialog.addEventListener('wheel',e=>{if(!e.ctrlKey){e.stopImmediatePropagation();e.preventDefault();dialog.scrollTop+=e.deltaY}},{passive:false});
 function p(t){const el=document.createElement('p');el.textContent=t;return el}
 function help(){title.textContent='Ayuda | La Roca Online';content.replaceChildren(p('Encontrá respuestas a las preguntas más frecuentes.'));for(const [i,[q,a]] of faq.entries()){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=q;d.append(s,p(a));addFaqImages(d,i);d.addEventListener('toggle',()=>{if(d.open)for(const other of content.querySelectorAll('details'))if(other!==d)other.open=false});content.append(d)}const tour=document.createElement('button');tour.type='button';tour.textContent='🧭 Iniciar tour guiado';tour.addEventListener('click',startSpot);content.append(tour)}
-async function news(){title.textContent='Novedades e información';const status=p('Cargando novedades…');content.replaceChildren(status);try{const url=new URL('https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec');url.searchParams.set('accion','getInfo');url.searchParams.set('_',Date.now());const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!data.ok||typeof data.info!=='string')throw Error();status.textContent=data.info.trim()?data.info:'Por el momento no hay novedades.'}catch{status.textContent='No se pudieron cargar las novedades. Intentá nuevamente.'}}
+const newsButton=menu.querySelector('[data-lr-page="news"]');
+const newsKey='laRoca.news.readVersion.v1';
+let readVersion='',latestNews=null,newsRequest=null,newsViewGeneration=0;
+try{readVersion=localStorage.getItem(newsKey)||''}catch{}
+function updateNewsBadge(){
+ const unread=Boolean(latestNews&&latestNews.hayNovedades&&latestNews.version!==readVersion);
+ toggle.classList.toggle('lr-unread',unread);newsButton.classList.toggle('lr-unread',unread);
+ newsButton.setAttribute('aria-label',unread?'Novedades e información, contenido no leído':'Novedades e información');
+ toggle.setAttribute('aria-label',(menu.hidden?'Abrir menú':'Cerrar menú')+(unread?', hay novedades no leídas':''));
+}
+function markNewsRead(data){readVersion=data.version;try{localStorage.setItem(newsKey,readVersion)}catch{}updateNewsBadge()}
+function fetchNews(){
+ if(newsRequest)return newsRequest;
+ const request=(async()=>{
+  const url=new URL('https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec');
+  url.searchParams.set('accion','getInfo');url.searchParams.set('_',Date.now());
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const r=await fetch(url,{cache:'no-store',signal:controller.signal});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const data=await r.json();
+   if(data.ok!==true||typeof data.info!=='string'||typeof data.version!=='string'||!/^[a-f0-9]{64}$/.test(data.version)||typeof data.hayNovedades!=='boolean')throw Error('Respuesta de novedades inválida');
+   latestNews=data;updateNewsBadge();return data;
+  }finally{clearTimeout(timer)}
+ })();
+ newsRequest=request;
+ request.then(()=>{if(newsRequest===request)newsRequest=null},()=>{if(newsRequest===request)newsRequest=null});return request;
+}
+// Reconstrucción segura: no insertar HTML remoto directamente en el DOM activo.
+function safeNewsHtml(html){
+ const template=document.createElement('template');template.innerHTML=html;
+ const fragment=document.createDocumentFragment();
+ const allowed=new Set(['P','BR','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','S','SPAN','OL','UL','LI','A','IMG','BLOCKQUOTE']);
+ const discard=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','TEMPLATE','LINK','META','BASE','FORM']);
+ let images=0;
+ function append(source,parent){
+  if(source.nodeType===3){parent.append(document.createTextNode(source.textContent));return}
+  if(source.nodeType!==1||discard.has(source.tagName)||source.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
+  const tag=source.tagName;
+  if(!allowed.has(tag)){for(const c of source.childNodes)append(c,parent);return}
+  const el=document.createElement(tag.toLowerCase());
+  if(tag==='IMG'){
+   const src=source.getAttribute('src')||'';
+   if(images>=5||!/^https:\/\/drive\.google\.com\/thumbnail\?id=[\w-]+&sz=w1200$/.test(src))return;
+   images++;el.src=src;el.alt='Imagen de la publicación';el.loading='lazy';el.decoding='async';el.referrerPolicy='no-referrer';
+   el.addEventListener('error',()=>{const msg=document.createElement('small');msg.textContent='Imagen no disponible.';el.replaceWith(msg)},{once:true});
+  }
+  if(tag==='A'){try{const href=new URL(source.getAttribute('href')||'');if(['https:','http:','mailto:'].includes(href.protocol)){el.href=href.href;el.target='_blank';el.rel='noopener noreferrer'}}catch{}}
+  const style=source.style;
+  for(const prop of ['color','backgroundColor']){const v=style[prop];if(/^(#[a-f0-9]{3,8}|rgba?\([\d.,%\s]+\)|[a-z]{1,20})$/i.test(v))el.style[prop]=v}
+  if(['left','center','right','justify'].includes(style.textAlign))el.style.textAlign=style.textAlign;
+  if(['0.8em','1.5em','2.5em'].includes(style.fontSize))el.style.fontSize=style.fontSize;
+  for(const c of source.childNodes)append(c,el);parent.append(el);
+ }
+ for(const c of template.content.childNodes)append(c,fragment);return fragment;
+}
+function renderNews(data){
+ const body=document.createElement('div');body.className='lr-news-body';
+ if(!data.hayNovedades)body.append(p('Por el momento no hay novedades.'));
+ else if(data.formato==='html'&&typeof data.contenido==='string'&&data.contenido.length<=45000){
+  body.append(safeNewsHtml(data.contenido));
+  if(!body.textContent.trim()&&!body.querySelector('img')){if(data.info.trim())body.append(p(data.info));else throw Error('Contenido inválido')}
+ }else body.append(p(data.info));
+ content.replaceChildren(body);
+}
+async function news(){
+ const generation=++newsViewGeneration;
+ title.textContent='Novedades e información';const status=p('Cargando novedades…');content.replaceChildren(status);
+ try{const data=await fetchNews();if(generation!==newsViewGeneration||!dialog.open||title.textContent!=='Novedades e información')return;renderNews(data);markNewsRead(data)}
+ catch{if(generation===newsViewGeneration&&dialog.open&&title.textContent==='Novedades e información')status.textContent='No se pudieron cargar las novedades. Intentá nuevamente.'}
+}
+let lastNewsPoll=0;
+function pollNews(force=false){if(toggle.disabled||document.hidden)return;if(!force&&Date.now()-lastNewsPoll<59000)return;lastNewsPoll=Date.now();fetchNews().catch(()=>{})}
+setInterval(()=>pollNews(),60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollNews(true)});
+window.addEventListener('online',()=>pollNews(true));
+window.addEventListener('storage',e=>{if(e.key===newsKey){readVersion=e.newValue||'';updateNewsBadge()}});
+dialog.addEventListener('close',()=>{newsViewGeneration++});
+
 const spot=document.getElementById('lrSpotTour'),hole=document.getElementById('lrSpotHole'),box=document.getElementById('lrSpotBox'),prev=document.getElementById('lrSpotPrev'),next=document.getElementById('lrSpotNext');
 const steps=[['#powerBtn','Encendido','Encendé o apagá la radio desde este botón.'],['#playBtn','Reproducción','Pausá o reanudá la transmisión.'],['.volume-panel','Volumen','Deslizá la barra para ajustar el volumen.'],['#messagesToggleBtn','Mensajes','Leé y compartí mensajes y fotografías.'],['.cast-slot','Chromecast','Enviá la radio a un dispositivo compatible.'],['#themeSwitch','Apariencia','Alterná entre modo claro y oscuro.'],['.online-counter','Personas online','Consultá cuántas personas están conectadas.'],['#donationToggle','Donaciones','Consultá los datos para colaborar voluntariamente.'],['#lrMenuToggle','Menú','Accedé a Ayuda y Novedades e información.']];
 let activeSteps=[],stepIndex=0;
@@ -1136,7 +1228,7 @@ spot.addEventListener('click',e=>{if(e.target===spot)endSpot()});
 window.addEventListener('resize',positionSpot);window.addEventListener('scroll',positionSpot,true);
 spot.addEventListener('wheel',e=>{e.stopPropagation();if(!box.contains(e.target))e.preventDefault()},{passive:false});
 document.addEventListener('keydown',e=>{if(spot.hidden)return;if(e.key==='Escape'){e.preventDefault();endSpot()}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const i=buttons.indexOf(document.activeElement);e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()}});
-function syncMenuPower(){toggle.disabled=['power-off','maintenance-checking','maintenance-active'].some(c=>document.body.classList.contains(c));toggle.title=toggle.disabled?'Encendé la radio para abrir el menú':'Menú';if(toggle.disabled){setMenu(false);if(dialog.open)dialog.close();endSpot()}}
+function syncMenuPower(){const wasDisabled=toggle.disabled;toggle.disabled=['power-off','maintenance-checking','maintenance-active'].some(c=>document.body.classList.contains(c));toggle.title=toggle.disabled?'Encendé la radio para abrir el menú':'Menú';if(toggle.disabled){setMenu(false);if(dialog.open)dialog.close();endSpot()}else if(wasDisabled||!lastNewsPoll)pollNews(true)}
 new MutationObserver(syncMenuPower).observe(document.body,{attributes:true,attributeFilter:['class']});syncMenuPower();
 const faqImages={0:[['instalar-app.webp','Botón Instalar']],2:[['tema-claro.webp','Modo claro'],['tema-oscuro.webp','Modo oscuro']],4:[['escribir-mensaje.webp','Botón Escribir mensaje'],['formulario-mensaje.webp','Formulario de mensaje']]};
 function addFaqImages(d,i){for(const [file,alt] of faqImages[i]||[]){const img=document.createElement('img');img.alt=alt;img.loading='lazy';img.addEventListener('error',()=>img.remove(),{once:true});img.src='./assets/ayuda/'+file;d.append(img)}}
