@@ -9,11 +9,12 @@ try {
     appId: "1:1026954001141:web:35c2abb62d72158d1023bc"
   });
   firebase.messaging();
+  console.info("FCM inicializado correctamente en el Service Worker.");
 } catch (error) {
-  console.warn("FCM no disponible en el Service Worker.");
+  console.warn("FCM no disponible en el Service Worker:", error?.name, error?.message, error);
 }
 
-const CACHE_NAME = "la-roca-v56";
+const CACHE_NAME = "la-roca-v57";
 
 const ASSETS = [
   "./",
