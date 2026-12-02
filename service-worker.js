@@ -1,4 +1,19 @@
-const CACHE_NAME = "la-roca-v55";
+// FCM shares the existing PWA worker; SDK handles background notification payloads.
+try {
+  importScripts("https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js",
+                "https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js");
+  firebase.initializeApp({
+    apiKey: "AIzaSyBm33pdR24GJsMMZs7wdmWvhoHZ0OUUIao",
+    projectId: "la-roca-online",
+    messagingSenderId: "1026954001141",
+    appId: "1:1026954001141:web:35c2abb62d72158d1023bc"
+  });
+  firebase.messaging();
+} catch (error) {
+  console.warn("FCM no disponible en el Service Worker.");
+}
+
+const CACHE_NAME = "la-roca-v56";
 
 const ASSETS = [
   "./",
