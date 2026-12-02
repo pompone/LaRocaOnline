@@ -1,3 +1,19 @@
+// Handle notification clicks before Firebase registers its own listener.
+self.addEventListener("notificationclick", (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL("./", self.registration.scope).href;
+    const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    for (const client of windows) {
+      if (client.url.startsWith(target) && "focus" in client) {
+        try { await client.focus(); return; } catch (_) {}
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
+
 // FCM shares the existing PWA worker; SDK handles background notification payloads.
 try {
   importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js",
@@ -14,7 +30,7 @@ try {
   console.warn("FCM no disponible en el Service Worker:", error?.name, error?.message, error);
 }
 
-const CACHE_NAME = "la-roca-v58";
+const CACHE_NAME = "la-roca-v59";
 
 const ASSETS = [
   "./",
