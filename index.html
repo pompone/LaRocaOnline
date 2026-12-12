@@ -15,7 +15,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_AR" />
   <meta property="og:site_name" content="La Roca Online" />
-  <meta property="og:title" content="La Roca Online" />
+  <meta property="og:title" content="La Roca Online | Radio cristiana en vivo de Ingeniero Huergo" />
   <meta property="og:description" content="Escuchá La Roca Online en vivo. Música, mensajes y una radio para compartir la Palabra de Dios." />
   <meta property="og:url" content="https://www.la-rocaonline.com.ar/" />
   <meta property="og:image" content="https://www.la-rocaonline.com.ar/icons/logo-la-roca.png" />
@@ -30,7 +30,50 @@
     gtag('config', 'G-9G3GSHXYSZ');
   </script>
 
-  <title>La Roca Online</title>
+  <title>La Roca Online | Radio cristiana en vivo de Ingeniero Huergo</title>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "RadioStation",
+      "@id": "https://www.la-rocaonline.com.ar/#radio",
+      "name": "La Roca Online",
+      "url": "https://www.la-rocaonline.com.ar/",
+      "description": "Radio cristiana del Ministerio Catedral Roca a las Naciones, con música, mensajes y transmisión en vivo desde Ingeniero Huergo, Río Negro, Argentina.",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Ingeniero Huergo",
+        "addressRegion": "Río Negro",
+        "addressCountry": "AR"
+      },
+      "parentOrganization": {
+        "@type": "Organization",
+        "name": "Ministerio Catedral Roca a las Naciones"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://www.la-rocaonline.com.ar/#website",
+      "url": "https://www.la-rocaonline.com.ar/",
+      "name": "La Roca Online",
+      "inLanguage": "es-AR",
+      "publisher": {
+        "@id": "https://www.la-rocaonline.com.ar/#radio"
+      }
+    },
+    {
+      "@type": "WebApplication",
+      "name": "La Roca Online",
+      "url": "https://www.la-rocaonline.com.ar/",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "es-AR",
+      "description": "Reproductor de radio en vivo con instalación PWA, Chromecast, mensajes de oyentes y notificaciones push."
+    }
+  ]
+}
+  </script>
 
   <link rel="manifest" href="./manifest.json?v=11" />
   <link rel="icon" href="./icons/favicon.ico?v=11" sizes="any" />
