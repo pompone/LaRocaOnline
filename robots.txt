@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.la-rocaonline.com.ar/sitemap.xml
