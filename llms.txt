@@ -1,0 +1,7 @@
+# La Roca Online
+
+> Radio cristiana del Ministerio Catedral Roca a las Naciones, desde Ingeniero Huergo, Río Negro, Argentina.
+
+## Sitio oficial
+
+- [Escuchar La Roca Online en vivo](https://www.la-rocaonline.com.ar/): música y mensajes cristianos, reproductor web instalable como PWA, Chromecast, mensajes de oyentes y notificaciones push.
