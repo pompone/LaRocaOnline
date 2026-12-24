@@ -18,7 +18,7 @@ Proyecto web/PWA inspirado en la estructura de Radios_VR.
 - Google Cast/Chromecast usando Default Media Receiver.
 - El botón Cast aparece cuando el navegador/SDK detecta disponibilidad.
 - Clima actual de Ingeniero Huergo.
-- Contador de sesiones con la app abierta mediante Firebase Realtime Database.
+- Contador de UID anónimos únicos con la app abierta mediante Firebase Realtime Database.
 
 ## Archivos
 

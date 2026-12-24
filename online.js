@@ -27,10 +27,8 @@ if (!firebaseConfig.apiKey || !firebaseConfig.databaseURL || !firebaseConfig.app
     sessionsRef,
     (snapshot) => {
       const users = snapshot.val() || {};
-      const count = Object.values(users).reduce(
-        (total, sessions) => total + Object.keys(sessions || {}).length,
-        0
-      );
+      // Un UID cuenta una sola vez mientras conserve alguna sesión activa.
+      const count = Object.keys(users).length;
       onlineCount.textContent = String(count);
     },
     (error) => {
