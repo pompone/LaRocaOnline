@@ -82,6 +82,172 @@
     return new Blob([bytes], {type:data.mime});
   }
 
+  // El elemento audio sigue gestionando la reproducción; los controles
+  // visibles son propios y comparten los eventos que atenúan la radio.
+  function createVoiceControls(media) {
+    const make = (tag, cls, label) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      if (label) node.setAttribute("aria-label", label);
+      return node;
+    };
+    const root = make("div", "voice-controls", "Reproductor de audio");
+    root.setAttribute("role", "group");
+    const play = make("button", "voice-play", "Reproducir audio");
+    play.type = "button";
+    const symbol = make("span", "voice-play-symbol");
+    symbol.setAttribute("aria-hidden", "true");
+    play.append(symbol);
+
+    const center = make("div", "voice-center");
+    const timeline = make("div", "voice-timeline");
+    const wave = make("div", "voice-wave");
+    wave.setAttribute("aria-hidden", "true");
+    const bars = [];
+    for (let i = 0; i < 36; i++) {
+      const bar = make("span", "voice-bar");
+      bars.push(bar);
+      wave.append(bar);
+    }
+    const seek = make("input", "voice-seek", "Posición del audio");
+    seek.type = "range";
+    seek.min = "0"; seek.max = "1000"; seek.step = "1"; seek.value = "0";
+    timeline.append(wave, seek);
+    const below = make("div", "voice-meta");
+    const time = make("span", "voice-time");
+    const rate = make("button", "voice-rate", "Cambiar velocidad de reproducción");
+    rate.type = "button";
+    const speeds = [1, 1.5, 2];
+    let nextSpeed = 0;
+    rate.textContent = "1×";
+    below.append(time, rate);
+    center.append(timeline, below);
+    const mic = make("span", "voice-mic");
+    mic.setAttribute("aria-hidden", "true");
+    root.append(play, center, mic);
+    media.controls = false;
+    media.hidden = true;
+    let generation = 0, decodedDuration = 0, available = false, disabled = false, failed = false;
+    let waiting = false;
+    const duration = () => Number.isFinite(media.duration) && media.duration > 0
+      ? media.duration : decodedDuration;
+    const formatTime = value => {
+      const sec = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
+      return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    };
+
+    function render() {
+      const total = duration(), elapsed = Math.max(0, media.currentTime || 0);
+      const progress = total ? Math.min(1, elapsed / total) : 0;
+      const playing = !media.paused && !media.ended && !failed;
+      play.classList.toggle("is-playing", playing);
+      play.classList.toggle("is-waiting", waiting && available && !failed);
+      play.setAttribute("aria-label", playing ? "Pausar audio" : "Reproducir audio");
+      play.title = playing ? "Pausar" : "Reproducir";
+      play.disabled = !available || disabled || failed;
+      seek.disabled = !available || disabled || failed || !total || media.readyState < 1;
+      seek.value = String(Math.round(progress * 1000));
+      seek.setAttribute("aria-valuetext", formatTime(elapsed) + " de " + (total ? formatTime(total) : "duración desconocida"));
+      for (let i = 0; i < bars.length; i++) bars[i].classList.toggle("is-played", (i + 0.5) / bars.length <= progress);
+      time.textContent = formatTime(elapsed) + " / " + (total ? formatTime(total) : "--:--");
+      rate.disabled = !available || disabled || failed;
+      rate.textContent = media.playbackRate + "×";
+      rate.setAttribute("aria-label", "Velocidad " + media.playbackRate + "×. Cambiar velocidad");
+    }
+
+    async function playAudio() {
+      if (!available || disabled || failed) return;
+      try {
+        if (media.ended && duration()) media.currentTime = 0;
+        await media.play();
+      } catch (_) {
+        if (media.paused || media.ended) endVoice(media);
+      }
+      render();
+    }
+    play.addEventListener("click", () => {
+      if (media.paused || media.ended) void playAudio();
+      else stopVoice(media);
+    });
+    seek.addEventListener("input", () => {
+      const total = duration();
+      if (seek.disabled || !total) return;
+      try {
+        const target = total * Number(seek.value) / 1000;
+        // Algunos WebM grabados no informan su duración en los metadatos.
+        // Usamos la duración decodificada para ofrecer la búsqueda cuando es posible.
+        media.currentTime = target;
+      } catch (_) {}
+      render();
+    });
+    rate.addEventListener("click", () => {
+      const index = (nextSpeed + 1) % speeds.length;
+      try {
+        media.playbackRate = speeds[index];
+        nextSpeed = index;
+      } catch (_) {}
+      render();
+    });
+    for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "ended", "seeked", "ratechange", "emptied"]) {
+      media.addEventListener(event, () => {
+        if (["pause", "ended", "emptied"].includes(event)) waiting = false;
+        if (event === "ended" && !duration() && Number.isFinite(media.currentTime)) decodedDuration = media.currentTime;
+        render();
+      });
+    }
+    media.addEventListener("waiting", () => { waiting = !media.paused; render(); });
+    media.addEventListener("playing", () => { waiting = false; render(); });
+    media.addEventListener("error", () => { if (available) failed = true; waiting = false; render(); });
+
+    async function decodeWave(blob, token) {
+      const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!Offline) return;
+      try {
+        // Decodificar la voz ya descargada, sin reproducirla ni hacer otra petición.
+        const context = new Offline(1, 1, 16000);
+        const buffer = await context.decodeAudioData(await blob.arrayBuffer());
+        if (token !== generation) return;
+        if (Number.isFinite(buffer.duration) && buffer.duration > 0) decodedDuration = buffer.duration;
+        const samples = buffer.getChannelData(0);
+        const levels = bars.map((_, i) => {
+          const start = Math.floor(i * samples.length / bars.length);
+          const end = Math.floor((i + 1) * samples.length / bars.length);
+          const step = Math.max(1, Math.floor((end - start) / 500));
+          let sum = 0, count = 0;
+          for (let j = start; j < end; j += step) { sum += samples[j] * samples[j]; count++; }
+          return Math.sqrt(sum / Math.max(1, count));
+        });
+        const peak = Math.max(0.001, ...levels);
+        bars.forEach((bar, i) => bar.style.height = (10 + 90 * Math.sqrt(levels[i] / peak)) + "%");
+        render();
+      } catch (_) {
+        // Si el navegador no puede decodificar la forma de onda, la línea
+        // de progreso y la reproducción HTML5 siguen siendo utilizables.
+      }
+    }
+    function reset() {
+      generation++;
+      available = false; failed = false; waiting = false; decodedDuration = 0; nextSpeed = 0;
+      try { media.playbackRate = 1; } catch (_) {}
+      bars.forEach(bar => { bar.style.height = ""; });
+      render();
+    }
+    function setBlob(blob, url) {
+      reset();
+      available = true;
+      media.preload = "metadata";
+      media.src = url;
+      render();
+      void decodeWave(blob, generation);
+    }
+
+    reset();
+    return {
+      element: root, setBlob, reset, playAudio,
+      setDisabled(value) { disabled = Boolean(value); render(); }
+    };
+  }
+
   function createComposer(onChange) {
     const section = document.getElementById("messageAudioSection");
     const start = document.getElementById("messageAudioRecord");
@@ -90,6 +256,8 @@
     const timer = document.getElementById("messageAudioTimer");
     const preview = document.getElementById("messageAudioPreview");
     const hint = document.getElementById("messageAudioHint");
+    const previewControls = createVoiceControls(preview);
+    preview.after(previewControls.element);
     let state = "idle", stream = null, recorder = null, tick = null, deadline = null;
     let generation = 0, prepared = null, started = 0, sending = false;
     let enabled = false, pending = true, maxBytes = 700*1024, maxSeconds = 60;
@@ -103,7 +271,8 @@
       start.textContent = state === "recording" ? "⏹ Detener grabación" : state === "ready" ? "🎙 Volver a grabar" : "🎙 Grabar audio";
       cancel.hidden = state === "idle";
       cancel.disabled = sending;
-      preview.hidden = state !== "ready";
+      previewControls.element.hidden = state !== "ready";
+      previewControls.setDisabled(sending);
       timer.hidden = state !== "recording";
       hint.textContent = "Hasta "+maxSeconds+" segundos. "+(pending ? "Se revisará antes de publicarlo." : "Se publicará automáticamente.")+" Evitá compartir datos privados.";
       onChange();
@@ -116,6 +285,7 @@
     }
     function releasePreview() {
       stopVoice(preview);
+      previewControls.reset();
       if (prepared) URL.revokeObjectURL(prepared.preview);
       prepared = null;
       preview.removeAttribute("src");
@@ -187,7 +357,7 @@
             const base64 = toBase64(new Uint8Array(await blob.arrayBuffer()));
             if (current !== generation) return;
             prepared = {mime,base64,solicitudId:uuid(),preview:URL.createObjectURL(blob)};
-            preview.src = prepared.preview;
+            previewControls.setBlob(blob, prepared.preview);
             state = "ready";
             status.textContent = "Audio listo. Podés escucharlo antes de enviar.";
             refresh();
@@ -218,6 +388,9 @@
     });
     cancel.addEventListener("click", () => clear("Audio descartado."));
     bindVoicePlayback(preview);
+    preview.addEventListener("error", () => {
+      if (state === "ready" && prepared) status.textContent = "No se pudo reproducir la vista previa.";
+    });
     return {
       get prepared(){return prepared;},
       get busy(){return busy();},
@@ -242,6 +415,7 @@
     function dispose(item) {
       item.disposed=true;
       stopVoice(item.audio);
+      item.controls.reset();
       item.audio.removeAttribute("src");
       item.audio.load();
       if(item.url)URL.revokeObjectURL(item.url);
@@ -261,13 +435,15 @@
         const element=document.createElement("div");
         element.className="message-audio-player";
         const button=document.createElement("button");
-        button.type="button";button.className="message-audio-load";button.textContent="▶ Escuchar audio";
+        button.type="button";button.className="message-audio-load";button.textContent="🔊 Escuchar audio";
         const audio=document.createElement("audio");
-        audio.controls=true;audio.preload="none";audio.hidden=true;
+        audio.preload="none";audio.hidden=true;
         audio.setAttribute("aria-label","Audio del mensaje");
         const status=document.createElement("small");
         status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-        const item={element,audio,loading:false,url:null,disposed:false};
+        const controls=createVoiceControls(audio);
+        controls.element.hidden=true;
+        const item={element,audio,controls,loading:false,url:null,disposed:false};
         bindVoicePlayback(audio,()=>{
           if(item.disposed) stopVoice(audio);
         });
@@ -282,19 +458,20 @@
           try{
             const data=await requestAudio(id);
             if(item.disposed)return;
-            item.url=URL.createObjectURL(audioBlob(data));
-            audio.src=item.url;audio.hidden=false;button.hidden=true;status.textContent="";
-            // Safari puede exigir otro gesto después de una descarga asíncrona.
-            try{await audio.play();}
-            catch(_){
-              endVoice(audio);
-              if(!item.disposed)status.textContent="Audio listo. Tocá reproducir.";
-            }
+            const blob=audioBlob(data);
+            item.url=URL.createObjectURL(blob);
+            controls.setBlob(blob,item.url);
+            controls.element.hidden=false;button.hidden=true;status.textContent="";
+            // Safari puede exigir otro gesto después de la descarga asíncrona.
+            await controls.playAudio();
+            if(!item.disposed && audio.paused && !audio.error)
+              status.textContent="Audio listo. Tocá reproducir.";
           }catch(_){
             if(!item.disposed)status.textContent="No pudimos cargar el audio. Intentá nuevamente.";
           }finally{item.loading=false;button.disabled=false;}
         });
-        element.append(button,audio,status);items.set(id,item);
+        audio.addEventListener("playing",()=>{status.textContent="";});
+        element.append(button,audio,controls.element,status);items.set(id,item);
         return element;
       }
     };
