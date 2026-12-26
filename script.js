@@ -527,7 +527,6 @@ document.body.classList.add("power-off");
 powerBtn.setAttribute("aria-pressed", "false");
 setPlayingUI(false, "Radio apagada");
 updateVolumeUI(Number(volumeSlider.value));
-syncRadioOutput();
 showCastControl(false);
 
 // Temperatura y condición actuales para Ingeniero Huergo, Río Negro.
