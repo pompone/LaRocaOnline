@@ -79,7 +79,7 @@
   <link rel="icon" href="./icons/favicon.ico?v=11" sizes="any" />
   <link rel="icon" href="./icons/favicon-48.png?v=11" type="image/png" sizes="48x48" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=11" />
-  <link rel="stylesheet" href="./style.css?v=53" />
+  <link rel="stylesheet" href="./style.css?v=54" />
   <style>
     /* Refuerzo para el botón cerrar, incluso si la hoja externa quedó en caché. */
     #messagesCloseBtn:hover, #messagesCloseBtn:active {
@@ -415,7 +415,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
             <strong>¡Mensaje enviado!</strong>
             <small>Gracias por escribirnos 💙</small>
           </div>
-          <p class="messages-notice">Tu mensaje se publicará automáticamente. Escribí con respeto.</p>
+          <p id="messagePublicationNotice" class="messages-notice">Tu mensaje se publicará automáticamente. Escribí con respeto.</p>
           <p id="messageSendStatus" class="messages-notice" role="status" aria-live="polite"></p>
           <div class="messages-form">
             <label for="messageName">Tu nombre</label>
@@ -436,6 +436,17 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
               <img id="messagePhotoPreviewImage" alt="Vista previa de la fotografía seleccionada" />
               <button id="messagePhotoRemove" type="button">Quitar fotografía</button>
             </div>
+            <section id="messageAudioSection" class="message-audio-compose" hidden aria-label="Audio opcional">
+              <label>Audio (opcional)</label>
+              <div class="message-audio-actions">
+                <button id="messageAudioRecord" type="button">🎙 Grabar audio</button>
+                <button id="messageAudioCancel" type="button" hidden>Descartar</button>
+              </div>
+              <div id="messageAudioTimer" class="message-audio-timer" hidden>0:00</div>
+              <small id="messageAudioHint" class="message-photo-hint">Hasta 60 segundos.</small>
+              <audio id="messageAudioPreview" controls preload="none" hidden aria-label="Escuchar tu grabación"></audio>
+              <small id="messageAudioStatus" role="status" aria-live="polite"></small>
+            </section>
             <div class="emoji-picker-wrap">
               <button id="emojiToggleBtn" class="emoji-toggle" type="button" aria-expanded="false" aria-controls="emojiPicker" aria-label="Elegir emoji">😊 Emojis</button>
               <div id="emojiPicker" class="emoji-picker" hidden aria-label="Elegir un emoji"></div>
@@ -507,6 +518,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     <img id="messageImageViewerImage" alt="Fotografía ampliada" />
   </div>
 
+  <script src="./message-audio.js?v=1"></script>
   <script>
     // La instalación automática solo puede abrirse si el navegador la ofrece.
     const installAppBtn = document.getElementById("installAppBtn");
@@ -602,6 +614,14 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     const messagePhotoRemove = document.getElementById("messagePhotoRemove");
     let preparedPhoto = null;
     let photoPreparing = false;
+    let audioComposer = null;
+    function syncMessageSendDisabled() {
+      messageSendBtn.disabled = Boolean(sendingMessage || photoPreparing || audioComposer?.busy);
+      const notice = document.getElementById("messagePublicationNotice");
+      notice.textContent = audioComposer?.prepared && audioComposer.pending
+        ? "Tu mensaje con audio se enviará a revisión antes de publicarse."
+        : "Tu mensaje se publicará automáticamente. Escribí con respeto.";
+    }
     const MAX_PHOTO_BYTES = 400 * 1024;
     function clearMessagePhoto() {
       messagePhoto.value = "";
@@ -653,7 +673,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         messageSendStatus.textContent = error.message;
       } finally {
         photoPreparing = false;
-        messageSendBtn.disabled = false;
+        syncMessageSendDisabled();
         messagePhoto.disabled = false;
         messageCamera.disabled = false;
       }
@@ -737,6 +757,8 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     }
     messagesList.addEventListener("scroll", updateMoreButton, {passive: true});
     function renderMessages() {
+      const ids = new Set(allMessages.filter(m => m.tieneAudio === true).map(m => String(m.id)));
+      audioPlayers?.prune(ids);
       const previousScroll = messagesList.scrollTop;
       messagesList.replaceChildren();
       if (!allMessages.length) {
@@ -790,6 +812,9 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
           photoLink.append(photo);
           entry.append(photoLink);
         }
+        if (message.tieneAudio === true && audioPlayers) {
+          entry.append(audioPlayers.element(String(message.id)));
+        }
         entry.append(likeButton);
         messagesList.append(entry);
       }
@@ -805,6 +830,23 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       } finally { clearTimeout(timer); }
+    }
+    const audioPlayers = window.LaRocaMessageAudio?.createPlayers(async id => {
+      const url = new URL(messagesApi);
+      url.searchParams.set("accion", "audioMensaje");
+      url.searchParams.set("mensajeId", id);
+      url.searchParams.set("_", String(Date.now()));
+      const result = await messageRequestWithTimeout(url.toString(), {cache:"no-store"}, 15000, true);
+      if (!result.ok || !result.audio) throw new Error("Audio no disponible");
+      return result.audio;
+    });
+    async function verificarEnvioAudio(id) {
+      const url = new URL(messagesApi);
+      url.searchParams.set("accion", "estadoEnvioAudio");
+      url.searchParams.set("solicitudId", id);
+      url.searchParams.set("_", String(Date.now()));
+      const result = await messageRequestWithTimeout(url.toString(), {cache:"no-store"}, 5000, true);
+      return result.ok && result.recibido === true ? result : null;
     }
     async function loadMessages(force = false) {
       if (!force && messagesUpdatedAt && Date.now() - messagesUpdatedAt < MESSAGE_CACHE_TTL) {
@@ -832,6 +874,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
           }
           if (generation !== messagesGeneration || requestedPage !== messagesPage) return;
           allMessages = data.mensajes.filter(m => m && typeof m.mensaje === "string");
+          audioComposer?.setCapability(data);
           messagesHasMore = data.hayMas;
           messagesUpdatedAt = Date.now();
           renderMessages();
@@ -850,6 +893,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     }
     async function goToMessagesPage(page) {
       if (messagesRequest || page < 0 || (page > messagesPage && !messagesHasMore)) return;
+      audioPlayers?.clear();
       messagesPage = page;
       messagesUpdatedAt = 0;
       messagesList.scrollTop = 0;
@@ -920,7 +964,8 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       const mensaje = messageText.value.trim();
       messageName.setCustomValidity(usuario ? "" : "Ingresá tu nombre");
       const tooLong = messageText.value.length > messageLimit;
-      messageText.setCustomValidity(tooLong ? "El mensaje supera los " + messageLimit + " caracteres." : mensaje || preparedPhoto ? "" : "Ingresá un mensaje o adjuntá una fotografía");
+      const tieneContenido = Boolean(mensaje || preparedPhoto || audioComposer?.prepared);
+      messageText.setCustomValidity(tooLong ? "El mensaje supera los " + messageLimit + " caracteres." : tieneContenido ? "" : "Ingresá un mensaje o adjuntá una fotografía o un audio");
       if (tooLong) {
         messageText.setAttribute("aria-invalid", "true");
         messageSendStatus.textContent = "El mensaje supera los " + messageLimit + " caracteres.";
@@ -929,13 +974,13 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         return false;
       }
       messageName.setAttribute("aria-invalid", String(!usuario));
-      messageText.setAttribute("aria-invalid", String(!mensaje));
-      if (!usuario && !mensaje && !preparedPhoto) messageSendStatus.textContent = "Ingresá tu nombre y un mensaje o fotografía.";
+      messageText.setAttribute("aria-invalid", String(!tieneContenido));
+      if (!usuario && !tieneContenido) messageSendStatus.textContent = "Ingresá tu nombre y un mensaje, fotografía o audio.";
       else if (!usuario) messageSendStatus.textContent = "Ingresá tu nombre.";
-      else if (!mensaje && !preparedPhoto) messageSendStatus.textContent = "Ingresá un mensaje o adjuntá una fotografía.";
+      else if (!tieneContenido) messageSendStatus.textContent = "Ingresá un mensaje o adjuntá una fotografía o un audio.";
       else messageSendStatus.textContent = "";
-      messageSendStatus.style.color = usuario && (mensaje || preparedPhoto) ? "" : "#ffb8b8";
-      return Boolean(usuario && (mensaje || preparedPhoto));
+      messageSendStatus.style.color = usuario && tieneContenido ? "" : "#ffb8b8";
+      return Boolean(usuario && tieneContenido);
     }
     for (const field of [messageName, messageText]) {
       field.addEventListener("input", () => {
@@ -947,8 +992,9 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       });
     }
     let sendingMessage = false;
+    audioComposer = window.LaRocaMessageAudio?.createComposer(syncMessageSendDisabled) || null;
     messageSendBtn.addEventListener("click", async () => {
-      if (sendingMessage || photoPreparing) return;
+      if (sendingMessage || photoPreparing || audioComposer?.busy) return;
       messageSuccessOverlay.hidden = true;
       if (!validateMessageFields()) {
         if (!messageName.value.trim()) messageName.focus();
@@ -958,10 +1004,14 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       const usuario = messageName.value.trim();
       const mensaje = messageText.value.trim();
       const photoToSend = preparedPhoto;
+      const audioToSend = audioComposer?.prepared;
       const sentAt = Date.now();
       const knownIds = new Set(allMessages.map(m => m.id));
       sendingMessage = true;
-      messageSendBtn.disabled = true;
+      audioComposer?.setSending(true);
+      syncMessageSendDisabled();
+      messageName.disabled = true;
+      messageText.disabled = true;
       messagePhoto.disabled = true;
       messageCamera.disabled = true;
       messageSendStatus.style.color = "";
@@ -973,15 +1023,28 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
           method: "POST",
           mode: "no-cors",
           headers: {"Content-Type": "text/plain;charset=UTF-8"},
-          body: JSON.stringify({usuario, mensaje, ...(photoToSend ? {foto:{mime:photoToSend.mime,base64:photoToSend.base64}} : {})})
-        }, 15000);
+          body: JSON.stringify({usuario, mensaje,
+            ...(photoToSend ? {foto:{mime:photoToSend.mime,base64:photoToSend.base64}} : {}),
+            ...(audioToSend ? {audio:{mime:audioToSend.mime,base64:audioToSend.base64},
+              solicitudAudioId:audioToSend.solicitudId} : {})
+          })
+        }, audioToSend ? 25000 : 15000);
         messagesPage = 0;
         messagesUpdatedAt = 0;
         // El POST es opaco; verificar por lectura pública con reintentos.
         let confirmed = false;
-        const confirmationDeadline = Date.now() + 20000;
+        let pendingApproval = false;
+        const confirmationDeadline = Date.now() + (audioToSend ? 35000 : 20000);
         for (let attempt = 0; attempt < 10 && !confirmed && Date.now() < confirmationDeadline; attempt++) {
           if (attempt) await new Promise(resolve => setTimeout(resolve, 1500));
+          if (audioToSend) {
+            try {
+              const result = await verificarEnvioAudio(audioToSend.solicitudId);
+              confirmed = Boolean(result);
+              pendingApproval = result?.pendiente === true;
+            } catch (_) {}
+            continue;
+          }
           messagesUpdatedAt = 0;
           await loadMessages(true);
           confirmed = allMessages.some(m => {
@@ -994,40 +1057,61 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         if (!confirmed) {
           messageSendStatus.classList.remove("is-sending");
           messageSendStatus.style.color = "#ffe0a0";
-          messageSendStatus.textContent = "Solicitud enviada, pero todavía no pudimos confirmar su publicación. Revisá la bandeja antes de volver a enviarlo.";
+          messageSendStatus.textContent = audioToSend
+            ? "Todavía no pudimos confirmar la recepción del audio. Podés reintentar con la misma grabación sin duplicar el envío."
+            : "Solicitud enviada, pero todavía no pudimos confirmar su publicación. Revisá la bandeja antes de volver a enviarlo.";
         } else {
           messageSendStatus.classList.remove("is-sending");
           messageSendStatus.textContent = "";
+          messageSuccessOverlay.querySelector("strong").textContent = pendingApproval ? "¡Audio recibido!" : "¡Mensaje enviado!";
+          messageSuccessOverlay.querySelector("small").textContent = pendingApproval ? "Pendiente de aprobación." : "Gracias por escribirnos 💙";
           messageSuccessOverlay.hidden = false;
+          if (audioToSend) {
+            messagesUpdatedAt = 0;
+            void loadMessages(true);
+          }
           await new Promise(resolve => setTimeout(resolve, 2200));
           messageSuccessOverlay.hidden = true;
           messageText.value = "";
           updateMessageLength();
           if (preparedPhoto) URL.revokeObjectURL(preparedPhoto.preview);
           clearMessagePhoto();
+          audioComposer?.clear();
           showMessagesView(false);
         }
       } catch (error) {
         messageSendStatus.classList.remove("is-sending");
         console.warn("No se pudo enviar el mensaje", error);
         messageSendStatus.style.color = "#ffb8b8";
-        messageSendStatus.textContent = "No pudimos confirmar el envío. Revisá la bandeja antes de volver a enviarlo.";
+        messageSendStatus.textContent = audioToSend
+          ? "No pudimos confirmar la recepción. Podés reintentar con esta misma grabación."
+          : "No pudimos confirmar el envío. Revisá la bandeja antes de volver a enviarlo.";
       } finally {
         messageSendStatus.classList.remove("is-sending");
         sendingMessage = false;
-        messageSendBtn.disabled = false;
+        audioComposer?.setSending(false);
+        syncMessageSendDisabled();
+        messageName.disabled = false;
+        messageText.disabled = false;
         messagePhoto.disabled = false;
         messageCamera.disabled = false;
       }
     });
     function showMessagesView(compose) {
+      if (!compose) audioComposer?.leave();
+      else audioPlayers?.clear();
       messagesListView.hidden = compose;
       messagesComposeView.hidden = !compose;
+      if (!compose && (messagesUpdatedAt || allMessages.length)) renderMessages();
     }
     function setMessagesOpen(open, restoreFocus = true) {
       // Los mensajes solo pueden abrirse con la radio encendida.
       if (open && document.body.classList.contains("power-off")) return;
-      if (!open) closeMessageImageViewer();
+      if (!open) {
+        closeMessageImageViewer();
+        audioComposer?.leave();
+        audioPlayers?.clear();
+      }
       messagesPanel.classList.toggle("is-open", open);
       messagesPanel.setAttribute("aria-hidden", String(!open));
       messagesPanel.inert = !open;
@@ -1047,10 +1131,17 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     });
     // Actualiza cada 30 segundos únicamente mientras el listado está visible.
     setInterval(() => {
-      if (messagesPanel.classList.contains("is-open") && !messagesListView.hidden && !document.hidden) {
+      if (messagesPanel.classList.contains("is-open") && !messagesListView.hidden && !document.hidden && !audioPlayers?.active) {
         void loadMessages(true);
       }
     }, 30000);
+    window.addEventListener("pagehide", () => {
+      audioComposer?.leave();
+      audioPlayers?.clear();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && audioComposer?.busy) audioComposer.leave();
+    });
     // Precarga los mensajes sin bloquear el reproductor.
     window.addEventListener("load", () => { loadMessages(); }, {once: true});
     messagesToggleBtn.addEventListener("click", () => setMessagesOpen(!messagesPanel.classList.contains("is-open")));
