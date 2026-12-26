@@ -1601,3 +1601,20 @@ html[data-theme="light"] .cast-fallback.cast-connected {
   box-shadow: 0 0 0 2px rgba(26, 152, 93, .16), 0 0 15px rgba(36, 169, 105, .28);
 }
 html[data-theme="light"] .cast-fallback.cast-connected:hover { background: #93f3c4; }
+
+
+
+/* Grabación de mensajes de voz y reproductor bajo demanda. */
+.message-audio-compose[hidden], .message-audio-compose [hidden], .message-audio-player [hidden] { display: none !important; }
+.message-audio-compose { display: grid; gap: 8px; padding: 10px; border: 1px solid #ffffff44; border-radius: 11px; }
+.message-audio-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.messages-form .message-audio-actions button, .message-audio-load { border:1px solid #e8bd69; border-radius:10px; background:#24477e; color:#fff; font:inherit; font-size:.86rem; font-weight:650; padding:8px 12px; cursor:pointer; opacity:1; }
+.messages-form .message-audio-actions button:disabled, .message-audio-load:disabled { opacity:.5; cursor:wait; }
+.message-audio-timer { color:#ffb9b2; font-weight:700; font-variant-numeric:tabular-nums; }
+.message-audio-compose audio, .message-audio-player audio { width:100%; max-width:100%; height:42px; }
+.message-audio-player { display:grid; gap:6px; margin:10px 0; justify-items:start; min-width:0; }
+.message-audio-player small, #messageAudioStatus { font-size:.8rem; color:#dce8fa; }
+html[data-theme="light"] .message-audio-compose { border-color:#bcd2ea; }
+html[data-theme="light"] .message-audio-actions button, html[data-theme="light"] .message-audio-load { background:#dceafd; color:#24477e; border-color:#91b3dc; }
+html[data-theme="light"] .message-audio-timer { color:#b91c1c; }
+html[data-theme="light"] .message-audio-player small, html[data-theme="light"] #messageAudioStatus { color:#4d6888; }
