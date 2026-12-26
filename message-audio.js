@@ -9,10 +9,56 @@
     if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== "function") return "";
     return formats.find(type => MediaRecorder.isTypeSupported(type)) || "";
   };
-  function pauseRadio() {
-    const radio = document.getElementById("radioAudio");
-    const play = document.getElementById("playBtn");
-    if (radio && !radio.paused && play && !play.disabled) play.click();
+  // Mantener la radio reproduciendo: atenuar al escuchar voz y silenciar
+  // mientras se graba para evitar que el micrófono capture la transmisión.
+  const activeVoices = new Set();
+  let recordingVoice = false;
+  let lastMix = "none";
+
+  function syncVoiceMix() {
+    const mode = recordingVoice ? "recording" : activeVoices.size ? "playing" : "none";
+    if (mode === lastMix) return;
+    lastMix = mode;
+    window.laRocaSetMessageAudioMode?.(mode);
+  }
+
+  function setRecordingVoice(active) {
+    recordingVoice = Boolean(active);
+    syncVoiceMix();
+  }
+
+  function endVoice(media) {
+    activeVoices.delete(media);
+    syncVoiceMix();
+  }
+
+  function bindVoicePlayback(media, onStart) {
+    const started = () => {
+      if (media.paused || media.ended) return;
+      // Registrar la voz nueva antes de pausar las anteriores para que
+      // el volumen no salte al cambiar de mensaje.
+      activeVoices.add(media);
+      syncVoiceMix();
+      for (const other of [...activeVoices]) {
+        if (other === media) continue;
+        other.pause();
+        endVoice(other);
+      }
+      if (onStart) onStart();
+    };
+    media.addEventListener("play", started);
+    media.addEventListener("playing", started);
+    media.addEventListener("pause", () => {
+      if (media.paused || media.ended) endVoice(media);
+    });
+    for (const event of ["ended", "error", "abort", "emptied"]) {
+      media.addEventListener(event, () => endVoice(media));
+    }
+  }
+
+  function stopVoice(media) {
+    media.pause();
+    endVoice(media);
   }
   function uuid() {
     if (crypto.randomUUID) return crypto.randomUUID();
@@ -66,9 +112,10 @@
       clearInterval(tick); clearTimeout(deadline); tick = deadline = null;
       for (const track of stream?.getTracks() || []) track.stop();
       stream = null;
+      setRecordingVoice(false);
     }
     function releasePreview() {
-      preview.pause();
+      stopVoice(preview);
       if (prepared) URL.revokeObjectURL(prepared.preview);
       prepared = null;
       preview.removeAttribute("src");
@@ -101,7 +148,6 @@
     async function startRecording() {
       if (sending || !enabled || !canRecord) return;
       clear();
-      pauseRadio();
       const current = ++generation;
       state = "requesting";
       status.textContent = "Esperando permiso del micrófono…";
@@ -113,6 +159,7 @@
         });
         if (current !== generation) { mic.getTracks().forEach(t => t.stop()); return; }
         stream = mic;
+        setRecordingVoice(true);
         const format = chooseFormat();
         try { recorder = new MediaRecorder(stream,{mimeType:format,audioBitsPerSecond:32000}); }
         catch (_) { recorder = new MediaRecorder(stream,{mimeType:format}); }
@@ -170,7 +217,7 @@
       else if (!busy()) void startRecording();
     });
     cancel.addEventListener("click", () => clear("Audio descartado."));
-    preview.addEventListener("play", pauseRadio);
+    bindVoicePlayback(preview);
     return {
       get prepared(){return prepared;},
       get busy(){return busy();},
@@ -184,21 +231,21 @@
         if(!enabled && state!=="idle") clear("Los audios ya no están habilitados.");
         refresh();
       },
-      setSending(value){sending=value; if(value)preview.pause(); refresh();},
+      setSending(value){sending=value; if(value)stopVoice(preview); refresh();},
       clear,
-      leave(){if(busy()) clear("Grabación cancelada."); else preview.pause();}
+      leave(){if(busy()) clear("Grabación cancelada."); else stopVoice(preview);}
     };
   }
 
   function createPlayers(requestAudio) {
     const items = new Map();
     function dispose(item) {
-      item.audio.pause();
+      item.disposed=true;
+      stopVoice(item.audio);
       item.audio.removeAttribute("src");
       item.audio.load();
       if(item.url)URL.revokeObjectURL(item.url);
       item.url=null;
-      item.disposed=true;
     }
     return {
       get active(){return [...items.values()].some(x=>x.loading||!x.audio.paused);},
@@ -221,9 +268,8 @@
         const status=document.createElement("small");
         status.setAttribute("role","status");status.setAttribute("aria-live","polite");
         const item={element,audio,loading:false,url:null,disposed:false};
-        audio.addEventListener("play",()=>{
-          pauseRadio();
-          for(const other of items.values()) if(other!==item)other.audio.pause();
+        bindVoicePlayback(audio,()=>{
+          if(item.disposed) stopVoice(audio);
         });
         audio.addEventListener("error",()=>{
           if(!item.disposed&&item.url){
@@ -240,7 +286,10 @@
             audio.src=item.url;audio.hidden=false;button.hidden=true;status.textContent="";
             // Safari puede exigir otro gesto después de una descarga asíncrona.
             try{await audio.play();}
-            catch(_){status.textContent="Audio listo. Tocá reproducir.";}
+            catch(_){
+              endVoice(audio);
+              if(!item.disposed)status.textContent="Audio listo. Tocá reproducir.";
+            }
           }catch(_){
             if(!item.disposed)status.textContent="No pudimos cargar el audio. Intentá nuevamente.";
           }finally{item.loading=false;button.disabled=false;}

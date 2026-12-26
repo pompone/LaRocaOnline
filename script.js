@@ -58,6 +58,12 @@ let castReady = false;
 let castContext = null;
 let isRemotePlaying = false;
 
+// El deslizador siempre conserva el volumen elegido por el oyente.
+// El mezclador reduce únicamente el volumen efectivo de la radio.
+let messageAudioMode = "none";
+const MESSAGE_AUDIO_DUCK_FACTOR = 0.15;
+let castVolumeQueue = Promise.resolve();
+
 // Reproducir directamente sin exigir CORS al servidor NetFan.
 audio.src = STREAM_URL;
 audio.volume = 0.70;
@@ -164,19 +170,54 @@ function pauseLocal() {
   setPlayingUI(false, "Pausada");
 }
 
-async function syncCastVolume() {
-  const session = getCastSession();
-  if (!session) return;
-
+function configuredRadioVolume() {
   const value = Number(volumeSlider.value) / 100;
-
-  try {
-    await session.setVolume(value);
-    await session.setMute(value === 0);
-  } catch (error) {
-    console.error("No se pudo ajustar el volumen Cast:", error);
-  }
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 }
+
+function effectiveRadioVolume() {
+  const value = configuredRadioVolume();
+  if (messageAudioMode === "recording") return 0;
+  if (messageAudioMode === "playing") return value * MESSAGE_AUDIO_DUCK_FACTOR;
+  return value;
+}
+
+function syncCastVolume() {
+  const session = getCastSession();
+  if (!session) return Promise.resolve();
+
+  // Serializar los cambios asíncronos para que una atenuación anterior
+  // nunca sobrescriba la restauración posterior del volumen.
+  castVolumeQueue = castVolumeQueue.catch(() => {}).then(async () => {
+    if (getCastSession() !== session) return;
+    const value = effectiveRadioVolume();
+    try {
+      await session.setVolume(value);
+      if (getCastSession() === session) await session.setMute(value === 0);
+    } catch (error) {
+      console.error("No se pudo ajustar el volumen Cast:", error);
+    }
+  });
+  return castVolumeQueue;
+}
+
+function syncRadioOutput() {
+  const value = effectiveRadioVolume();
+  try { audio.volume = value; } catch (_) {}
+  // En algunos dispositivos móviles el volumen del elemento es de solo lectura.
+  // En ese caso silenciar temporalmente evita mezclar la radio con el mensaje.
+  const cannotAttenuate = messageAudioMode !== "none" && value > 0 &&
+    Math.abs(Number(audio.volume) - value) > 0.025;
+  audio.muted = value === 0 || cannotAttenuate;
+  // Mantener también la salida local al día si se desconecta Chromecast.
+  if (getCastSession()) void syncCastVolume();
+}
+
+window.laRocaSetMessageAudioMode = function (mode) {
+  if (!["none", "playing", "recording"].includes(mode) || messageAudioMode === mode) return;
+  messageAudioMode = mode;
+  syncRadioOutput();
+};
 
 async function loadStreamOnCast(session) {
   if (window.laRocaMaintenanceBlocked) return;
@@ -282,12 +323,7 @@ function applyVolume(value) {
   volumeSlider.value = adjusted;
   updateVolumeUI(adjusted);
 
-  if (getCastSession()) {
-    void syncCastVolume();
-  } else {
-    audio.volume = adjusted / 100;
-    audio.muted = adjusted === 0;
-  }
+  syncRadioOutput();
 }
 
 volumeSlider.addEventListener("input", (event) => {
@@ -491,6 +527,7 @@ document.body.classList.add("power-off");
 powerBtn.setAttribute("aria-pressed", "false");
 setPlayingUI(false, "Radio apagada");
 updateVolumeUI(Number(volumeSlider.value));
+syncRadioOutput();
 showCastControl(false);
 
 // Temperatura y condición actuales para Ingeniero Huergo, Río Negro.
@@ -787,3 +824,4 @@ window.laRocaRestoreAfterMaintenance = function () {
   powerBtn.setAttribute("aria-pressed", "false");
   setPlayingUI(false, "Tocá encender para escuchar");
 };
+
