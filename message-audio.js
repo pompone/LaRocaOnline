@@ -435,7 +435,7 @@
         const element=document.createElement("div");
         element.className="message-audio-player";
         const button=document.createElement("button");
-        button.type="button";button.className="message-audio-load";button.textContent="▶ Escuchar audio";
+        button.type="button";button.className="message-audio-load";button.textContent="🔊 Escuchar audio";
         const audio=document.createElement("audio");
         audio.preload="none";audio.hidden=true;
         audio.setAttribute("aria-label","Audio del mensaje");
