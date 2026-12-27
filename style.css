@@ -1086,6 +1086,47 @@ body.power-off .icon-btn.power {
   }
 }
 
+/* En el diseño original el escenario no genera una caja adicional. */
+.display-stage { display: contents; }
+
+/* Tablets y pantallas intermedias: reservar la franja inferior real y
+   dimensionar los parlantes según el escenario, no solo según el ancho. */
+@media (min-width: 480px) and (max-width: 1100px),
+       (min-width: 480px) and (pointer: coarse) {
+  .display {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .display-stage {
+    display: block;
+    position: relative;
+    grid-area: 1 / 1;
+    min-height: 0;
+    min-width: 0;
+    container-type: size;
+  }
+  .display .now-playing {
+    position: relative;
+    grid-area: 2 / 1;
+  }
+  .display-stage .speaker {
+    top: 50%;
+    transform: translateY(-50%);
+    width: min(22%, 85px);
+    width: min(22%, 140px, 82cqh);
+  }
+  .display-stage .equalizer {
+    top: 50%;
+    max-height: 82%;
+  }
+  .display-stage .sound-rays {
+    top: 50%;
+  }
+  .display-stage .sound-rays-left { transform: translateY(-50%); }
+  .display-stage .sound-rays-right { transform: translateY(-50%) scaleX(-1); }
+}
+
 /* Ajuste proporcional sin cambiar el efecto entre dispositivos. */
 @media (max-width: 600px) {
   .sound-rays { top: 29%; width: 16%; height: 43%; }
