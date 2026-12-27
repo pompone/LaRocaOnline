@@ -1171,36 +1171,34 @@ body.power-off .icon-btn.power {
 .messages-close { flex: none; width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.45); border-radius: 10px; background: rgba(255,255,255,.12); color: #fff; font-size: 1.65rem; line-height: 1; }
 .messages-view[hidden] { display: none !important; }
 .messages-list { min-height: 160px; max-height: 45dvh; overflow-y: auto; padding: 16px; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; background: rgba(255,255,255,.07); }
-/* Barra de desplazamiento de mensajes: en móviles se conserva la nativa. */
-@media (hover: hover) and (pointer: fine) {
-  .messages-panel {
-    --message-scroll-track: #17365f;
-    --message-scroll-thumb: #e8bd69;
-  }
-  html[data-theme="light"] .messages-panel {
-    --message-scroll-track: #e4f1ff;
-    --message-scroll-thumb: #a67420;
-  }
-  .messages-panel, .messages-list {
-    scrollbar-width: thin;
-    scrollbar-color: var(--message-scroll-thumb) var(--message-scroll-track);
-  }
-  /* Compatibilidad con navegadores WebKit/Blink anteriores. */
-  :is(.messages-panel, .messages-list)::-webkit-scrollbar { width: 8px; }
-  :is(.messages-panel, .messages-list)::-webkit-scrollbar-track {
-    background: var(--message-scroll-track);
-    border-radius: 10px;
-  }
-  :is(.messages-panel, .messages-list)::-webkit-scrollbar-thumb {
-    background: var(--message-scroll-thumb);
-    border: 1px solid var(--message-scroll-track);
-    border-radius: 10px;
-  }
-  :is(.messages-panel, .messages-list)::-webkit-scrollbar-button {
-    display: none;
-    width: 0;
-    height: 0;
-  }
+/* Barra de desplazamiento de mensajes en escritorio y móviles. */
+.messages-panel {
+  --message-scroll-track: #17365f;
+  --message-scroll-thumb: #e8bd69;
+}
+html[data-theme="light"] .messages-panel {
+  --message-scroll-track: #e4f1ff;
+  --message-scroll-thumb: #a67420;
+}
+.messages-panel, .messages-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--message-scroll-thumb) var(--message-scroll-track);
+}
+/* Compatibilidad con navegadores WebKit/Blink anteriores. */
+:is(.messages-panel, .messages-list)::-webkit-scrollbar { width: 8px; }
+:is(.messages-panel, .messages-list)::-webkit-scrollbar-track {
+  background: var(--message-scroll-track);
+  border-radius: 10px;
+}
+:is(.messages-panel, .messages-list)::-webkit-scrollbar-thumb {
+  background: var(--message-scroll-thumb);
+  border: 1px solid var(--message-scroll-track);
+  border-radius: 10px;
+}
+:is(.messages-panel, .messages-list)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .messages-empty { margin: 0; color: #e2eaf7; line-height: 1.5; text-align: center; }
 .messages-action { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 1px solid #e8bd69; border-radius: 10px; background: #e8bd69; color: #142b52; font-weight: 700; }
