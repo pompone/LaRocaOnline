@@ -1,3 +1,15 @@
+/* Si una caché antigua aún no tiene el diccionario, mantener la radio en español. */
+window.LRI18n ||= {
+  t(key, values = {}) { return String(key ?? "").replace(/\{(\w+)\}/g, (m,k) => {
+    if (!Object.prototype.hasOwnProperty.call(values || {}, k)) return m;
+    const v = values[k]; return String(typeof v === "function" ? v() : v ?? "");
+  }); },
+  text(node,key,values) { node.textContent = this.t(key,values); },
+  attr(node,name,key,values) { node.setAttribute(name,this.t(key,values)); },
+  rawText(node,value) { node.textContent = value; },
+  clearText() {}, scanStatic() {}, locale:()=>"es-AR",
+  languages:{es:{name:"Español",flag:"🇦🇷",locale:"es-AR"}}, language:"es", setLanguage:()=>false
+};
 // La Roca Online — consulta pública de mantenimiento (solo lectura).
 // JSONP evita los bloqueos CORS habituales de Google Apps Script.
 (() => {
@@ -42,9 +54,10 @@
         window.laRocaMaintenanceBlocked = true;
         document.body.classList.add("maintenance-active");
         document.body.classList.remove("maintenance-checking");
-        signal.textContent = "LA ROCA ONLINE · EN MANTENIMIENTO";
-        message.textContent = String(result.mensaje || "Estamos realizando tareas de mantenimiento. Volveremos pronto.");
-        hint.textContent = "Esta pantalla se actualizará automáticamente.";
+        LRI18n.text(signal, "LA ROCA ONLINE · EN MANTENIMIENTO");
+        if (result.mensaje) LRI18n.rawText(message, String(result.mensaje));
+        else LRI18n.text(message, "Estamos realizando tareas de mantenimiento. Volveremos pronto.");
+        LRI18n.text(hint, "Esta pantalla se actualizará automáticamente.");
         if (typeof window.laRocaStopForMaintenance === "function") {
           await window.laRocaStopForMaintenance();
         } else {
@@ -63,8 +76,8 @@
     } catch (error) {
       console.warn("Estado de mantenimiento:", error);
       if (document.body.classList.contains("maintenance-checking")) {
-        message.textContent = "No pudimos verificar el estado de la radio. Estamos intentando nuevamente.";
-        hint.textContent = "Comprobando la conexión...";
+        LRI18n.text(message, "No pudimos verificar el estado de la radio. Estamos intentando nuevamente.");
+        LRI18n.text(hint, "Comprobando la conexión...");
       }
       // Si ya se conoce el estado, se conserva ante fallas temporales.
     }
