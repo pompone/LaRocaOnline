@@ -1,3 +1,15 @@
+/* Si una caché antigua aún no tiene el diccionario, mantener la radio en español. */
+window.LRI18n ||= {
+  t(key, values = {}) { return String(key ?? "").replace(/\{(\w+)\}/g, (m,k) => {
+    if (!Object.prototype.hasOwnProperty.call(values || {}, k)) return m;
+    const v = values[k]; return String(typeof v === "function" ? v() : v ?? "");
+  }); },
+  text(node,key,values) { node.textContent = this.t(key,values); },
+  attr(node,name,key,values) { node.setAttribute(name,this.t(key,values)); },
+  rawText(node,value) { node.textContent = value; },
+  clearText() {}, scanStatic() {}, locale:()=>"es-AR",
+  languages:{es:{name:"Español",flag:"🇦🇷",locale:"es-AR"}}, language:"es", setLanguage:()=>false
+};
 const STREAM_URL =
   "https://ssl.radiosnethosting.com/index.php?port=8016";
 const STATION_NAME = "La Roca Online";
@@ -33,7 +45,7 @@ function scheduleReconnect() {
   const delay = RECONNECT_DELAYS[Math.min(reconnectAttempts, RECONNECT_DELAYS.length - 1)];
   reconnectAttempts++;
   setStreamError();
-  setStatus(`Reconectando en ${Math.ceil(delay / 1000)} segundos...`);
+  setStatus("Reconectando en {n} segundos...", {n: Math.ceil(delay / 1000)});
   reconnectTimer = setTimeout(async () => {
     reconnectTimer = null;
     if (!poweredOn || !wantsLocalAudio || getCastSession()) return;
@@ -68,23 +80,20 @@ let castVolumeQueue = Promise.resolve();
 audio.src = STREAM_URL;
 audio.volume = 0.70;
 
-function setStatus(message) {
-  statusText.textContent = message;
+function setStatus(message, values) {
+  LRI18n.text(statusText, message, values);
 }
 
 function setPlayingUI(isPlaying, message) {
   clearTimeout(bufferingTimer);
   bufferingTimer = null;
   document.body.classList.remove("stream-error");
-  signalText.textContent = "TRANSMITIENDO DESDE LA ROCA ONLINE";
+  LRI18n.text(signalText, "TRANSMITIENDO DESDE LA ROCA ONLINE");
   document.body.classList.toggle("playing", isPlaying);
   playIcon.classList.toggle("is-playing", isPlaying);
-  playBtn.setAttribute(
-    "aria-label",
-    isPlaying ? "Pausar" : "Reproducir"
-  );
+  LRI18n.attr(playBtn, "aria-label", isPlaying ? "Pausar" : "Reproducir");
   liveDot.classList.toggle("off", !isPlaying);
-  liveLabel.textContent = isPlaying ? "EN VIVO" : "DETENIDA";
+  LRI18n.text(liveLabel, isPlaying ? "EN VIVO" : "DETENIDA");
 
   if (message) setStatus(message);
 }
@@ -93,16 +102,16 @@ function setStreamError() {
   if (!poweredOn || getCastSession()) return;
   setPlayingUI(false, "Error en la transmisión");
   document.body.classList.add("stream-error");
-  signalText.textContent = "ERROR EN LA TRANSMISIÓN";
-  liveLabel.textContent = "SIN SEÑAL";
+  LRI18n.text(signalText, "ERROR EN LA TRANSMISIÓN");
+  LRI18n.text(liveLabel, "SIN SEÑAL");
 }
 
 function setBuffering() {
   if (!poweredOn || getCastSession() || audio.paused) return;
   document.body.classList.remove("playing", "stream-error");
-  signalText.textContent = "CONECTANDO...";
+  LRI18n.text(signalText, "CONECTANDO...");
   liveDot.classList.add("off");
-  liveLabel.textContent = "CONECTANDO";
+  LRI18n.text(liveLabel, "CONECTANDO");
   setStatus("Conectando...");
   clearTimeout(bufferingTimer);
   bufferingTimer = setTimeout(() => {
@@ -131,8 +140,8 @@ function showCastControl(available) {
   const label = isConnected
     ? "Conectado a Chromecast"
     : available ? "Elegir dispositivo Chromecast" : "Comprobar disponibilidad de Chromecast";
-  castFallbackBtn.title = label;
-  castFallbackBtn.setAttribute("aria-label", label);
+  LRI18n.attr(castFallbackBtn, "title", label);
+  LRI18n.attr(castFallbackBtn, "aria-label", label);
 }
 
 async function playLocal() {
@@ -315,7 +324,7 @@ function updateVolumeUI(value) {
   muteIcon.classList.toggle("volume-muted", value === 0);
   muteIcon.classList.toggle("volume-low", value > 0 && value < 50);
   muteIcon.classList.toggle("volume-high", value >= 50);
-  muteBtn.setAttribute("aria-label", value === 0 ? "Activar sonido" : "Silenciar");
+  LRI18n.attr(muteBtn, "aria-label", value === 0 ? "Activar sonido" : "Silenciar");
 }
 
 function applyVolume(value) {
@@ -410,16 +419,12 @@ castFallbackBtn.addEventListener("click", () => {
   if (!castReady) initCast();
 
   if (!castReady || !castContext) {
-    alert(
-      "Chromecast no está disponible en este navegador o no se pudo cargar su API. Probá con Chrome o Edge desde la página HTTPS."
-    );
+    alert(LRI18n.t("Chromecast no está disponible en este navegador o no se pudo cargar su API. Probá con Chrome o Edge desde la página HTTPS."));
     return;
   }
 
   if (castContext.getCastState() === cast.framework.CastState.NO_DEVICES_AVAILABLE) {
-    alert(
-      "No se detecta un Chromecast. Comprobá que la computadora y el dispositivo estén en la misma red Wi-Fi."
-    );
+    alert(LRI18n.t("No se detecta un Chromecast. Comprobá que la computadora y el dispositivo estén en la misma red Wi-Fi."));
     return;
   }
 
@@ -427,7 +432,7 @@ castFallbackBtn.addEventListener("click", () => {
   castContext.requestSession().catch((error) => {
     if (error !== chrome.cast.ErrorCode.CANCEL) {
       console.error("No se pudo iniciar Cast:", error);
-      alert("No se pudo conectar con Chromecast. Revisá la red y volvé a intentar.");
+      alert(LRI18n.t("No se pudo conectar con Chromecast. Revisá la red y volvé a intentar."));
     }
   });
 });
@@ -560,8 +565,8 @@ function applyWeather(current, fromCache = false) {
   if (!Number.isFinite(temp)) throw new Error("Temperatura inválida");
   weatherTemp.textContent = `${Math.round(temp)} °C`;
   weatherIcon.textContent = weatherSymbol(Number(current.weather_code), Number(current.is_day) === 1);
-  weatherTemp.title = fromCache ? "Última temperatura disponible (sin actualizar)" : "Temperatura actual en Ing. Huergo";
-  weatherIcon.title = fromCache ? "Última condición disponible" : "Condición climática actual";
+  LRI18n.attr(weatherTemp, "title", fromCache ? "Última temperatura disponible (sin actualizar)" : "Temperatura actual en Ing. Huergo");
+  LRI18n.attr(weatherIcon, "title", fromCache ? "Última condición disponible" : "Condición climática actual");
 }
 
 try {
@@ -596,7 +601,7 @@ async function updateWeather() {
   } catch (error) {
     console.warn("No se pudo cargar el clima:", error);
     if (weatherTemp.textContent.trim() === "-- °C") {
-      weatherTemp.title = "No se pudo consultar la temperatura. Se reintentará automáticamente.";
+      LRI18n.attr(weatherTemp, "title", "No se pudo consultar la temperatura. Se reintentará automáticamente.");
     }
     // Ante una falla no esperar quince minutos: reintentar en un minuto.
     weatherRetryTimer = setTimeout(updateWeather, WEATHER_RETRY_MS);
@@ -635,8 +640,8 @@ try {
 
 function updateSpectrumLabel() {
   if (!spectrumControl) return;
-  spectrumControl.setAttribute("aria-label", "Cambiar visualización del espectro: " + spectrumNames[spectrumMode]);
-  spectrumControl.title = "Espectro: " + spectrumNames[spectrumMode] + ". Clic para cambiar";
+  LRI18n.attr(spectrumControl, "aria-label", "Cambiar visualización del espectro: " + spectrumNames[spectrumMode]);
+  LRI18n.attr(spectrumControl, "title", "Espectro: " + spectrumNames[spectrumMode] + ". Clic para cambiar");
 }
 
 function switchSpectrumMode() {
