@@ -79,7 +79,7 @@
   <link rel="icon" href="./icons/favicon.ico?v=11" sizes="any" />
   <link rel="icon" href="./icons/favicon-48.png?v=11" type="image/png" sizes="48x48" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=11" />
-  <link rel="stylesheet" href="./style.css?v=55" />
+  <link rel="stylesheet" href="./style.css?v=56" />
   <style>
     /* Refuerzo para el botón cerrar, incluso si la hoja externa quedó en caché. */
     #messagesCloseBtn:hover, #messagesCloseBtn:active {
@@ -227,6 +227,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
 <button type="button" data-lr-page="help"><span class="lrIcon" style="color:#60a5fa">❔</span><span><strong>Ayuda</strong><small>Preguntas frecuentes y tour guiado</small></span></button>
 <button type="button" data-lr-page="news"><span class="lrIcon" style="color:#fbbf24">📢</span><span><strong>Novedades e información</strong><small>Comunicados de nuestra radio</small></span></button>
 <button id="lrPushToggle" type="button" aria-pressed="false" disabled><span id="lrPushIcon" class="lrIcon" style="color:#94a3b8">🔕</span><span><strong>Notificaciones</strong><small id="lrPushStatus" aria-live="polite">Comprobando disponibilidad...</small></span></button>
+<button type="button" data-lr-page="language"><span class="lrIcon" aria-hidden="true">🌐</span><span><strong>Idioma</strong><small id="lrLanguageCurrent"></small></span></button>
 </nav>
         <button id="installAppBtn" type="button" hidden
           aria-label="Instalar La Roca Online"
@@ -518,7 +519,23 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     <img id="messageImageViewerImage" alt="Fotografía ampliada" />
   </div>
 
-  <script src="./message-audio.js?v=3"></script>
+  <script>
+/* Si una caché antigua aún no tiene el diccionario, mantener la radio en español. */
+window.LRI18n ||= {
+  t(key, values = {}) { return String(key ?? "").replace(/\{(\w+)\}/g, (m,k) => {
+    if (!Object.prototype.hasOwnProperty.call(values || {}, k)) return m;
+    const v = values[k]; return String(typeof v === "function" ? v() : v ?? "");
+  }); },
+  text(node,key,values) { node.textContent = this.t(key,values); },
+  attr(node,name,key,values) { node.setAttribute(name,this.t(key,values)); },
+  rawText(node,value) { node.textContent = value; },
+  clearText() {}, scanStatic() {}, locale:()=>"es-AR",
+  languages:{es:{name:"Español",flag:"🇦🇷",locale:"es-AR"}}, language:"es", setLanguage:()=>false
+};
+  </script>
+  <script src="./i18n.js?v=1"></script>
+  <script>LRI18n.scanStatic(document.body);</script>
+  <script src="./message-audio.js?v=4"></script>
   <script>
     // La instalación automática solo puede abrirse si el navegador la ofrece.
     const installAppBtn = document.getElementById("installAppBtn");
@@ -552,7 +569,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       if (isInstalledApp()) { updateInstallButton(); return; }
       if (!pendingInstallPrompt) {
         if (isIosSafari()) {
-          alert("Para instalar La Roca Online: tocá Compartir en Safari, elegí 'Agregar a pantalla de inicio' y confirmá.");
+          alert(LRI18n.t("Para instalar La Roca Online: tocá Compartir en Safari, elegí 'Agregar a pantalla de inicio' y confirmá."));
         }
         return;
       }
@@ -589,7 +606,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     function openMessageImageViewer(url, alt, trigger) {
       imageViewerTrigger = trigger;
       messageImageViewerImage.src = url;
-      messageImageViewerImage.alt = alt;
+      LRI18n.attr(messageImageViewerImage, "alt", "Fotografía compartida por {name}", {name:alt || (()=>LRI18n.t("Oyente"))});
       messageImageViewer.hidden = false;
       messageImageViewer.inert = false;
       messageImageViewer.setAttribute("aria-hidden", "false");
@@ -618,9 +635,9 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     function syncMessageSendDisabled() {
       messageSendBtn.disabled = Boolean(sendingMessage || photoPreparing || audioComposer?.busy);
       const notice = document.getElementById("messagePublicationNotice");
-      notice.textContent = audioComposer?.prepared && audioComposer.pending
+      LRI18n.text(notice, audioComposer?.prepared && audioComposer.pending
         ? "Tu mensaje con audio se enviará a revisión antes de publicarse."
-        : "Tu mensaje se publicará automáticamente. Escribí con respeto.";
+        : "Tu mensaje se publicará automáticamente. Escribí con respeto.");
     }
     const MAX_PHOTO_BYTES = 400 * 1024;
     function clearMessagePhoto() {
@@ -662,15 +679,15 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       if (!file) return;
       photoPreparing = true;
       messageSendBtn.disabled = true;
-      messageSendStatus.textContent = "Preparando fotografía...";
+      LRI18n.text(messageSendStatus, "Preparando fotografía...");
       try {
         preparedPhoto = await prepareMessagePhoto(file);
         messagePhotoPreviewImage.src = preparedPhoto.preview;
         messagePhotoPreview.hidden = false;
-        messageSendStatus.textContent = "Fotografía lista para enviar.";
+        LRI18n.text(messageSendStatus, "Fotografía lista para enviar.");
       } catch (error) {
         messageSendStatus.style.color = "#ffb8b8";
-        messageSendStatus.textContent = error.message;
+        LRI18n.text(messageSendStatus, error.message);
       } finally {
         photoPreparing = false;
         syncMessageSendDisabled();
@@ -683,7 +700,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     messagePhotoRemove.addEventListener("click", () => {
       if (preparedPhoto) URL.revokeObjectURL(preparedPhoto.preview);
       clearMessagePhoto();
-      messageSendStatus.textContent = "";
+      LRI18n.text(messageSendStatus, "");
     });
     const messagesApi = "https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec";
     const MESSAGE_CACHE_TTL = 2 * 60 * 1000;
@@ -727,7 +744,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       message.likes = previousLikes + 1;
       button.textContent = "❤️ " + message.likes;
       button.setAttribute("aria-pressed", "true");
-      button.setAttribute("aria-label", "Ya diste Me gusta");
+      LRI18n.attr(button, "aria-label", "Ya diste Me gusta");
       button.disabled = true;
       try {
         // La respuesta no-cors es opaca: no confirma el registro en el servidor.
@@ -744,7 +761,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         message.likes = previousLikes;
         button.textContent = "🤍 " + previousLikes;
         button.setAttribute("aria-pressed", "false");
-        button.setAttribute("aria-label", "Dar Me gusta");
+        LRI18n.attr(button, "aria-label", "Dar Me gusta");
         button.disabled = false;
       } finally {
         pendingLikes.delete(message.id);
@@ -760,11 +777,12 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       const ids = new Set(allMessages.filter(m => m.tieneAudio === true).map(m => String(m.id)));
       audioPlayers?.prune(ids);
       const previousScroll = messagesList.scrollTop;
+      LRI18n.clearText(messagesList);
       messagesList.replaceChildren();
       if (!allMessages.length) {
         const p = document.createElement("p");
         p.className = "messages-empty";
-        p.textContent = "Todavía no hay mensajes publicados.";
+        LRI18n.text(p, "Todavía no hay mensajes publicados.");
         messagesList.append(p);
       }
       for (const message of allMessages) {
@@ -774,12 +792,13 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         heading.style.cssText = "display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap";
         const author = document.createElement("strong");
         author.style.color = "#ffd16b";
-        author.textContent = message.usuario || "Oyente";
+        if (message.usuario) author.textContent = message.usuario;
+        else LRI18n.text(author, "Oyente");
         const date = document.createElement("time");
         const timestamp = new Date(message.fecha);
         if (!Number.isNaN(timestamp.getTime())) {
           date.dateTime = timestamp.toISOString();
-          date.textContent = timestamp.toLocaleString("es-AR", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+          LRI18n.text(date, "{date}", {date:()=>timestamp.toLocaleString(LRI18n.locale(), {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})});
         }
         date.style.cssText = "font-size:.75rem;opacity:.8;white-space:nowrap;margin-left:auto";
         heading.append(author, date);
@@ -790,7 +809,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         likeButton.type = "button";
         const alreadyLiked = wasLikedLocally(message.id);
         likeButton.textContent = (alreadyLiked ? "❤️ " : "🤍 ") + (Number(message.likes) || 0);
-        likeButton.setAttribute("aria-label", alreadyLiked ? "Ya diste Me gusta" : "Dar Me gusta");
+        LRI18n.attr(likeButton, "aria-label", alreadyLiked ? "Ya diste Me gusta" : "Dar Me gusta");
         likeButton.setAttribute("aria-pressed", String(alreadyLiked));
         likeButton.style.cssText = "background:transparent;color:inherit;border:1px solid #ffffff55;border-radius:20px;padding:5px 12px;cursor:pointer;font:inherit;font-size:.9rem";
         likeButton.disabled = alreadyLiked || !likeDeviceId || pendingLikes.has(message.id);
@@ -802,11 +821,11 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
           const photoLink = document.createElement("button");
           photoLink.type = "button";
           photoLink.className = "message-photo-open";
-          photoLink.setAttribute("aria-label", "Ampliar fotografía de " + (message.usuario || "oyente"));
-          photoLink.addEventListener("click", () => openMessageImageViewer(message.imagenUrl, "Fotografía compartida por " + (message.usuario || "oyente"), photoLink));
+          LRI18n.attr(photoLink, "aria-label", "Ampliar fotografía de {name}", {name:message.usuario || (()=>LRI18n.t("Oyente"))});
+          photoLink.addEventListener("click", () => openMessageImageViewer(message.imagenUrl, message.usuario, photoLink));
           const photo = document.createElement("img");
           photo.src = message.imagenUrl;
-          photo.alt = "Fotografía compartida por " + (message.usuario || "oyente");
+          LRI18n.attr(photo, "alt", "Fotografía compartida por {name}", {name:message.usuario || (()=>LRI18n.t("Oyente"))});
           photo.className = "message-entry-photo";
           photo.loading = "lazy";
           photoLink.append(photo);
@@ -857,7 +876,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       const generation = ++messagesGeneration;
       const requestedPage = messagesPage;
       if (!messagesUpdatedAt) {
-        messagesList.textContent = "Cargando mensajes...";
+        LRI18n.text(messagesList, "Cargando mensajes...");
         messagesMoreBtn.hidden = true;
         messagesBackPageBtn.hidden = true;
       }
@@ -881,7 +900,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         } catch (error) {
           console.warn("Mensajes:", error);
           if (generation === messagesGeneration && requestedPage === messagesPage) {
-            messagesList.textContent = "No se pudieron cargar los mensajes. Intentá nuevamente.";
+            LRI18n.text(messagesList, "No se pudieron cargar los mensajes. Intentá nuevamente.");
             messagesMoreBtn.hidden = true;
             messagesBackPageBtn.hidden = requestedPage === 0;
           }
@@ -919,7 +938,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       const full = n >= messageLimit;
       const near = n >= Math.ceil(messageLimit * .88);
       document.getElementById("messageLengthCount").textContent = n + "/" + messageLimit;
-      document.getElementById("messageLengthLabel").textContent = full ? "Límite alcanzado" : "Máximo " + messageLimit + " caracteres";
+      LRI18n.text(document.getElementById("messageLengthLabel"), full ? "Límite alcanzado" : "Máximo {n} caracteres", {n:messageLimit});
       document.getElementById("messageLengthHint").dataset.level = full ? "full" : near ? "near" : "normal";
       const bar = document.getElementById("messageLengthBar");
       bar.style.width = Math.min(100, n / messageLimit * 100) + "%";
@@ -938,7 +957,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       button.type = "button";
       button.className = "emoji-choice";
       button.textContent = emoji;
-      button.setAttribute("aria-label", "Insertar emoji " + emoji);
+      LRI18n.attr(button, "aria-label", "Insertar emoji {emoji}", {emoji});
       button.addEventListener("click", () => {
         const start = messageText.selectionStart ?? messageText.value.length;
         const end = messageText.selectionEnd ?? start;
@@ -962,23 +981,23 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     function validateMessageFields() {
       const usuario = messageName.value.trim();
       const mensaje = messageText.value.trim();
-      messageName.setCustomValidity(usuario ? "" : "Ingresá tu nombre");
+      messageName.setCustomValidity(usuario ? "" : LRI18n.t("Ingresá tu nombre"));
       const tooLong = messageText.value.length > messageLimit;
       const tieneContenido = Boolean(mensaje || preparedPhoto || audioComposer?.prepared);
-      messageText.setCustomValidity(tooLong ? "El mensaje supera los " + messageLimit + " caracteres." : tieneContenido ? "" : "Ingresá un mensaje o adjuntá una fotografía o un audio");
+      messageText.setCustomValidity(tooLong ? LRI18n.t("El mensaje supera los {n} caracteres.", {n:messageLimit}) : tieneContenido ? "" : LRI18n.t("Ingresá un mensaje o adjuntá una fotografía o un audio"));
       if (tooLong) {
         messageText.setAttribute("aria-invalid", "true");
-        messageSendStatus.textContent = "El mensaje supera los " + messageLimit + " caracteres.";
+        LRI18n.text(messageSendStatus, "El mensaje supera los {n} caracteres.", {n:messageLimit});
         messageSendStatus.style.color = "#ffb8b8";
         updateMessageLength();
         return false;
       }
       messageName.setAttribute("aria-invalid", String(!usuario));
       messageText.setAttribute("aria-invalid", String(!tieneContenido));
-      if (!usuario && !tieneContenido) messageSendStatus.textContent = "Ingresá tu nombre y un mensaje, fotografía o audio.";
-      else if (!usuario) messageSendStatus.textContent = "Ingresá tu nombre.";
-      else if (!tieneContenido) messageSendStatus.textContent = "Ingresá un mensaje o adjuntá una fotografía o un audio.";
-      else messageSendStatus.textContent = "";
+      if (!usuario && !tieneContenido) LRI18n.text(messageSendStatus, "Ingresá tu nombre y un mensaje, fotografía o audio.");
+      else if (!usuario) LRI18n.text(messageSendStatus, "Ingresá tu nombre.");
+      else if (!tieneContenido) LRI18n.text(messageSendStatus, "Ingresá un mensaje o adjuntá una fotografía o un audio.");
+      else LRI18n.text(messageSendStatus, "");
       messageSendStatus.style.color = usuario && tieneContenido ? "" : "#ffb8b8";
       return Boolean(usuario && tieneContenido);
     }
@@ -986,8 +1005,8 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       field.addEventListener("input", () => {
         field.setCustomValidity("");
         field.removeAttribute("aria-invalid");
-        if (messageSendStatus.textContent !== "Enviando...") {
-          messageSendStatus.textContent = "";
+        if (!messageSendStatus.classList.contains("is-sending")) {
+          LRI18n.text(messageSendStatus, "");
         }
       });
     }
@@ -1015,7 +1034,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       messagePhoto.disabled = true;
       messageCamera.disabled = true;
       messageSendStatus.style.color = "";
-      messageSendStatus.textContent = "Enviando...";
+      LRI18n.text(messageSendStatus, "Enviando...");
       messageSendStatus.classList.add("is-sending");
       try {
         // La respuesta no-cors es opaca: confirmar con el listado GET si aparece.
@@ -1057,14 +1076,14 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         if (!confirmed) {
           messageSendStatus.classList.remove("is-sending");
           messageSendStatus.style.color = "#ffe0a0";
-          messageSendStatus.textContent = audioToSend
+          LRI18n.text(messageSendStatus, audioToSend
             ? "Todavía no pudimos confirmar la recepción del audio. Podés reintentar con la misma grabación sin duplicar el envío."
-            : "Solicitud enviada, pero todavía no pudimos confirmar su publicación. Revisá la bandeja antes de volver a enviarlo.";
+            : "Solicitud enviada, pero todavía no pudimos confirmar su publicación. Revisá la bandeja antes de volver a enviarlo.");
         } else {
           messageSendStatus.classList.remove("is-sending");
-          messageSendStatus.textContent = "";
-          messageSuccessOverlay.querySelector("strong").textContent = pendingApproval ? "¡Audio recibido!" : "¡Mensaje enviado!";
-          messageSuccessOverlay.querySelector("small").textContent = pendingApproval ? "Pendiente de aprobación." : "Gracias por escribirnos 💙";
+          LRI18n.text(messageSendStatus, "");
+          LRI18n.text(messageSuccessOverlay.querySelector("strong"), pendingApproval ? "¡Audio recibido!" : "¡Mensaje enviado!");
+          LRI18n.text(messageSuccessOverlay.querySelector("small"), pendingApproval ? "Pendiente de aprobación." : "Gracias por escribirnos 💙");
           messageSuccessOverlay.hidden = false;
           if (audioToSend) {
             messagesUpdatedAt = 0;
@@ -1083,9 +1102,9 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         messageSendStatus.classList.remove("is-sending");
         console.warn("No se pudo enviar el mensaje", error);
         messageSendStatus.style.color = "#ffb8b8";
-        messageSendStatus.textContent = audioToSend
+        LRI18n.text(messageSendStatus, audioToSend
           ? "No pudimos confirmar la recepción. Podés reintentar con esta misma grabación."
-          : "No pudimos confirmar el envío. Revisá la bandeja antes de volver a enviarlo.";
+          : "No pudimos confirmar el envío. Revisá la bandeja antes de volver a enviarlo.");
       } finally {
         messageSendStatus.classList.remove("is-sending");
         sendingMessage = false;
@@ -1116,7 +1135,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
       messagesPanel.setAttribute("aria-hidden", String(!open));
       messagesPanel.inert = !open;
       messagesToggleBtn.setAttribute("aria-expanded", String(open));
-      messagesToggleBtn.setAttribute("aria-label", open ? "Ocultar mensajes" : "Mostrar mensajes");
+      LRI18n.attr(messagesToggleBtn, "aria-label", open ? "Ocultar mensajes" : "Mostrar mensajes");
       if (open) {
         if (messagesPage !== 0) { messagesPage = 0; messagesUpdatedAt = 0; }
         showMessagesView(false);
@@ -1211,17 +1230,17 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
             input.remove();
             if (!success) throw new Error("No se pudo copiar");
           }
-          copy.textContent = "✓ ¡Copiado!";
+          LRI18n.text(copy, "✓ ¡Copiado!");
           copy.classList.add("is-copied");
-          feedback.textContent = "Alias copiado. Abrí tu banco o billetera para transferir.";
+          LRI18n.text(feedback, "Alias copiado. Abrí tu banco o billetera para transferir.");
           clearTimeout(resetTimer);
           resetTimer = setTimeout(() => {
-            copy.textContent = "Copiar alias";
+            LRI18n.text(copy, "Copiar alias");
             copy.classList.remove("is-copied");
-            feedback.textContent = "";
+            LRI18n.text(feedback, "");
           }, 2400);
         } catch (error) {
-          feedback.textContent = "No se pudo copiar automáticamente. Seleccioná el alias para copiarlo.";
+          LRI18n.text(feedback, "No se pudo copiar automáticamente. Seleccioná el alias para copiarlo.");
         }
       });
     })();
@@ -1236,15 +1255,15 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
           document.body.classList.contains("maintenance-checking") ||
           document.body.classList.contains("maintenance-active");
         toggle.disabled = disabled;
-        if (disabled) toggle.title = "Encendé la radio para cambiar el tema";
-        else toggle.title = document.documentElement.dataset.theme === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+        if (disabled) LRI18n.attr(toggle, "title", "Encendé la radio para cambiar el tema");
+        else LRI18n.attr(toggle, "title", document.documentElement.dataset.theme === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
       }
       function setTheme(theme) {
         const isLight = theme === "light";
         document.documentElement.dataset.theme = isLight ? "light" : "dark";
         toggle.setAttribute("aria-checked", String(isLight));
-        toggle.setAttribute("aria-label", isLight ? "Activar modo oscuro" : "Activar modo claro");
-        toggle.title = isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+        LRI18n.attr(toggle, "aria-label", isLight ? "Activar modo oscuro" : "Activar modo claro");
+        LRI18n.attr(toggle, "title", isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
         toggle.querySelector(".theme-switch-icon").textContent = isLight ? "☀" : "☾";
         metaTheme.content = isLight ? "#e9f2ff" : "#24477e";
       }
@@ -1269,14 +1288,16 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
     };
   </script>
   <script async src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
-  <script src="./maintenance.js?v=2"></script>
-  <script src="./script.js?v=27"></script>
+  <script src="./maintenance.js?v=3"></script>
+  <script src="./script.js?v=28"></script>
   <script type="module" src="./online.js?v=3"></script>
 <div id="lrSpotTour" hidden><div id="lrSpotHole"></div><section id="lrSpotBox" role="dialog" aria-modal="true" aria-labelledby="lrSpotTitle"><span id="lrSpotCount"></span><h3 id="lrSpotTitle"></h3><p id="lrSpotText"></p><footer><button type="button" id="lrSpotClose">Salir</button><button type="button" id="lrSpotPrev">Anterior</button><button type="button" id="lrSpotNext">Siguiente</button></footer></section></div>
 <dialog id="lrDialog" aria-labelledby="lrTitle"><button id="lrClose" type="button" aria-label="Cerrar">×</button><h2 id="lrTitle"></h2><div id="lrContent"></div></dialog>
 <script>
 (()=>{
 const toggle=document.getElementById('lrMenuToggle'),menu=document.getElementById('lrMenu'),dialog=document.getElementById('lrDialog'),title=document.getElementById('lrTitle'),content=document.getElementById('lrContent');
+LRI18n.scanStatic(document.getElementById('lrDialog'));
+LRI18n.scanStatic(document.getElementById('lrSpotTour'));
 const faq=[
 ['⬇️ ¿Cómo instalo La Roca Online?','Presioná el botón amarillo «Instalar», confirmá la instalación y buscá el icono de La Roca Online en tu dispositivo. No necesitás descargarla desde una tienda de aplicaciones. Si el botón no aparece, es posible que ya esté instalada o que tu navegador requiera una instalación manual.'],
 ['🔄 ¿Cómo actualizo la aplicación si hay una nueva versión?','Una vez instalada La Roca Online, las actualizaciones y las nuevas funcionalidades se incorporarán automáticamente. No es necesario descargar ni instalar nuevamente la aplicación. En algunos casos, puede ser necesario cerrarla y volver a abrirla para visualizar los cambios.'],
@@ -1285,7 +1306,7 @@ const faq=[
 ['💬 ¿Cómo envío un mensaje?','Ingresá en la sección Mensajes y presioná «Escribir mensaje». Completá tu nombre y escribí tu mensaje, adjuntá una fotografía desde «Galería» o grabá un audio de hasta 60 segundos si tu navegador lo permite. Podés escucharlo antes de enviar y agregar emojis. Finalmente, presioná «Enviar mensaje». Los mensajes se publican automáticamente, por eso te pedimos escribir con respeto.'],
 ['📺 ¿Cómo escucho la radio en mi Smart TV?','Si disponés de un televisor o dispositivo compatible con Google Cast, conectá ambos dispositivos a la misma red Wi-Fi, presioná el icono de Chromecast y seleccioná el dispositivo en el que querés escuchar la radio.']
 ];
-function setMenu(open){menu.hidden=!open;toggle.textContent=open?'×':'☰';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',(open?'Cerrar menú':'Abrir menú')+(toggle.classList.contains('lr-unread')?', hay novedades no leídas':''))}
+function setMenu(open){menu.hidden=!open;toggle.textContent=open?'×':'☰';toggle.setAttribute('aria-expanded',String(open));LRI18n.attr(toggle, "aria-label", (open?'Cerrar menú':'Abrir menú')+(toggle.classList.contains('lr-unread')?', hay novedades no leídas':''))}
 toggle.addEventListener('click',()=>{if(!toggle.disabled)setMenu(menu.hidden)});
 document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))setMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setMenu(false);toggle.focus()}});
@@ -1293,8 +1314,8 @@ document.getElementById('lrClose').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('close',()=>{if(spot.hidden&&!toggle.disabled)toggle.focus()});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 dialog.addEventListener('wheel',e=>{if(!e.ctrlKey){e.stopImmediatePropagation();e.preventDefault();dialog.scrollTop+=e.deltaY}},{passive:false});
-function p(t){const el=document.createElement('p');el.textContent=t;return el}
-function help(){title.textContent='Ayuda | La Roca Online';content.replaceChildren(p('Encontrá respuestas a las preguntas más frecuentes.'));for(const [i,[q,a]] of faq.entries()){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=q;d.append(s,p(a));addFaqImages(d,i);d.addEventListener('toggle',()=>{if(d.open)for(const other of content.querySelectorAll('details'))if(other!==d)other.open=false});content.append(d)}const tour=document.createElement('button');tour.type='button';tour.textContent='🧭 Iniciar tour guiado';tour.addEventListener('click',startSpot);content.append(tour)}
+function p(t, local=true){const el=document.createElement('p');if(local)LRI18n.text(el,t);else el.textContent=t;return el}
+function help(){LRI18n.text(title, 'Ayuda | La Roca Online');content.replaceChildren(p('Encontrá respuestas a las preguntas más frecuentes.'));for(const [i,[q,a]] of faq.entries()){const d=document.createElement('details'),s=document.createElement('summary');LRI18n.text(s,q);d.append(s,p(a));addFaqImages(d,i);d.addEventListener('toggle',()=>{if(d.open)for(const other of content.querySelectorAll('details'))if(other!==d)other.open=false});content.append(d)}const tour=document.createElement('button');tour.type='button';LRI18n.text(tour, '🧭 Iniciar tour guiado');tour.addEventListener('click',startSpot);content.append(tour)}
 const newsButton=menu.querySelector('[data-lr-page="news"]');
 const newsKey='laRoca.news.readVersion.v1';
 let readVersion='',latestNews=null,newsRequest=null,newsViewGeneration=0;
@@ -1302,8 +1323,8 @@ try{readVersion=localStorage.getItem(newsKey)||''}catch{}
 function updateNewsBadge(){
  const unread=Boolean(latestNews&&latestNews.hayNovedades&&latestNews.version!==readVersion);
  toggle.classList.toggle('lr-unread',unread);newsButton.classList.toggle('lr-unread',unread);
- newsButton.setAttribute('aria-label',unread?'Novedades e información, contenido no leído':'Novedades e información');
- toggle.setAttribute('aria-label',(menu.hidden?'Abrir menú':'Cerrar menú')+(unread?', hay novedades no leídas':''));
+ LRI18n.attr(newsButton, "aria-label", unread?'Novedades e información, contenido no leído':'Novedades e información');
+ LRI18n.attr(toggle, "aria-label", (menu.hidden?'Abrir menú':'Cerrar menú')+(unread?', hay novedades no leídas':''));
 }
 function markNewsRead(data){readVersion=data.version;try{localStorage.setItem(newsKey,readVersion)}catch{}updateNewsBadge()}
 function fetchNews(){
@@ -1339,8 +1360,8 @@ function safeNewsHtml(html){
   if(tag==='IMG'){
    const src=source.getAttribute('src')||'';
    if(images>=5||!/^https:\/\/drive\.google\.com\/thumbnail\?id=[\w-]+&sz=w1200$/.test(src))return;
-   images++;el.src=src;el.alt='Imagen de la publicación';el.loading='lazy';el.decoding='async';el.referrerPolicy='no-referrer';
-   el.addEventListener('error',()=>{const msg=document.createElement('small');msg.textContent='Imagen no disponible.';el.replaceWith(msg)},{once:true});
+   images++;el.src=src;LRI18n.attr(el, "alt", 'Imagen de la publicación');el.loading='lazy';el.decoding='async';el.referrerPolicy='no-referrer';
+   el.addEventListener('error',()=>{const msg=document.createElement('small');LRI18n.text(msg, 'Imagen no disponible.');el.replaceWith(msg)},{once:true});
   }
   if(tag==='A'){try{const href=new URL(source.getAttribute('href')||'');if(['https:','http:','mailto:'].includes(href.protocol)){el.href=href.href;el.target='_blank';el.rel='noopener noreferrer'}}catch{}}
   const style=source.style;
@@ -1356,15 +1377,15 @@ function renderNews(data){
  if(!data.hayNovedades)body.append(p('Por el momento no hay novedades.'));
  else if(data.formato==='html'&&typeof data.contenido==='string'&&data.contenido.length<=45000){
   body.append(safeNewsHtml(data.contenido));
-  if(!body.textContent.trim()&&!body.querySelector('img')){if(data.info.trim())body.append(p(data.info));else throw Error('Contenido inválido')}
- }else body.append(p(data.info));
+  if(!body.textContent.trim()&&!body.querySelector('img')){if(data.info.trim())body.append(p(data.info,false));else throw Error('Contenido inválido')}
+ }else body.append(p(data.info,false));
  content.replaceChildren(body);
 }
 async function news(){
  const generation=++newsViewGeneration;
- title.textContent='Novedades e información';const status=p('Cargando novedades…');content.replaceChildren(status);
- try{const data=await fetchNews();if(generation!==newsViewGeneration||!dialog.open||title.textContent!=='Novedades e información')return;renderNews(data);markNewsRead(data)}
- catch{if(generation===newsViewGeneration&&dialog.open&&title.textContent==='Novedades e información')status.textContent='No se pudieron cargar las novedades. Intentá nuevamente.'}
+ LRI18n.text(title, 'Novedades e información');const status=p('Cargando novedades…');content.replaceChildren(status);
+ try{const data=await fetchNews();if(generation!==newsViewGeneration||!dialog.open||dialog.dataset.page!=='news')return;renderNews(data);markNewsRead(data)}
+ catch{if(generation===newsViewGeneration&&dialog.open&&dialog.dataset.page==='news')LRI18n.text(status, 'No se pudieron cargar las novedades. Intentá nuevamente.');}
 }
 let lastNewsPoll=0;
 function pollNews(force=false){if(toggle.disabled||document.hidden)return;if(!force&&Date.now()-lastNewsPoll<59000)return;lastNewsPoll=Date.now();fetchNews().catch(()=>{})}
@@ -1375,11 +1396,11 @@ window.addEventListener('storage',e=>{if(e.key===newsKey){readVersion=e.newValue
 dialog.addEventListener('close',()=>{newsViewGeneration++});
 
 const spot=document.getElementById('lrSpotTour'),hole=document.getElementById('lrSpotHole'),box=document.getElementById('lrSpotBox'),prev=document.getElementById('lrSpotPrev'),next=document.getElementById('lrSpotNext');
-const steps=[['#powerBtn','Encendido','Encendé o apagá la radio desde este botón.'],['#playBtn','Reproducción','Pausá o reanudá la transmisión.'],['.volume-panel','Volumen','Deslizá la barra para ajustar el volumen.'],['#messagesToggleBtn','Mensajes','Leé y compartí mensajes, fotografías y audios.'],['.cast-slot','Chromecast','Enviá la radio a un dispositivo compatible.'],['#themeSwitch','Apariencia','Alterná entre modo claro y oscuro.'],['.online-counter','Personas online','Consultá cuántas personas están conectadas.'],['#donationToggle','Donaciones','Consultá los datos para colaborar voluntariamente.'],['#lrMenuToggle','Menú','Accedé a Ayuda y Novedades e información.']];
+const steps=[['#powerBtn','Encendido','Encendé o apagá la radio desde este botón.'],['#playBtn','Reproducción','Pausá o reanudá la transmisión.'],['.volume-panel','Volumen','Deslizá la barra para ajustar el volumen.'],['#messagesToggleBtn','Mensajes','Leé y compartí mensajes, fotografías y audios.'],['.cast-slot','Chromecast','Enviá la radio a un dispositivo compatible.'],['#themeSwitch','Apariencia','Alterná entre modo claro y oscuro.'],['.online-counter','Personas online','Consultá cuántas personas están conectadas.'],['#donationToggle','Donaciones','Consultá los datos para colaborar voluntariamente.'],['#lrMenuToggle','Menú','Accedé a Ayuda, Novedades, Notificaciones e Idioma.']];
 let activeSteps=[],stepIndex=0;
 function endSpot(){if(spot.hidden)return;spot.hidden=true;document.querySelector('.app-shell').inert=false;if(!toggle.disabled)toggle.focus()}
 function positionSpot(){if(spot.hidden)return;const el=activeSteps[stepIndex]?.el;if(!el)return;const r=el.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight,m=6;const l=Math.max(0,r.left-m),t=Math.max(0,r.top-m),right=Math.min(w,r.right+m),bottom=Math.min(h,r.bottom+m);Object.assign(hole.style,{left:l+'px',top:t+'px',width:Math.max(0,right-l)+'px',height:Math.max(0,bottom-t)+'px'});const bw=box.offsetWidth,bh=box.offsetHeight;let y=bottom+12;if(y+bh>h-12)y=t-bh-12;y=Math.max(12,Math.min(h-bh-12,y));Object.assign(box.style,{top:y+'px',left:Math.max(12,Math.min(w-bw-12,l))+'px'})}
-function showSpot(){const st=activeSteps[stepIndex];if(!st)return endSpot();st.el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});document.getElementById('lrSpotCount').textContent='Paso '+(stepIndex+1)+' de '+activeSteps.length;document.getElementById('lrSpotTitle').textContent=st.title;document.getElementById('lrSpotText').textContent=st.text;prev.disabled=stepIndex===0;next.textContent=stepIndex===activeSteps.length-1?'Finalizar':'Siguiente';positionSpot();requestAnimationFrame(positionSpot)}
+function showSpot(){const st=activeSteps[stepIndex];if(!st)return endSpot();st.el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});LRI18n.text(document.getElementById('lrSpotCount'),'Paso {n} de {total}',{n:stepIndex+1,total:activeSteps.length});LRI18n.text(document.getElementById('lrSpotTitle'),st.title);LRI18n.text(document.getElementById('lrSpotText'),st.text);prev.disabled=stepIndex===0;LRI18n.text(next, stepIndex===activeSteps.length-1?'Finalizar':'Siguiente');positionSpot();requestAnimationFrame(positionSpot)}
 function startSpot(){if(toggle.disabled)return;activeSteps=steps.map(([sel,title,text])=>({el:document.querySelector(sel),title,text})).filter(st=>st.el&&st.el.getBoundingClientRect().width&&st.el.getBoundingClientRect().height);if(!activeSteps.length)return;dialog.close();setMenu(false);stepIndex=0;spot.hidden=false;document.querySelector('.app-shell').inert=true;showSpot();next.focus({preventScroll:true})}
 prev.addEventListener('click',()=>{if(stepIndex>0){stepIndex--;showSpot()}});
 next.addEventListener('click',()=>{if(stepIndex<activeSteps.length-1){stepIndex++;showSpot()}else endSpot()});
@@ -1388,14 +1409,29 @@ spot.addEventListener('click',e=>{if(e.target===spot)endSpot()});
 window.addEventListener('resize',positionSpot);window.addEventListener('scroll',positionSpot,true);
 spot.addEventListener('wheel',e=>{e.stopPropagation();if(!box.contains(e.target))e.preventDefault()},{passive:false});
 document.addEventListener('keydown',e=>{if(spot.hidden)return;if(e.key==='Escape'){e.preventDefault();endSpot()}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const i=buttons.indexOf(document.activeElement);e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()}});
-function syncMenuPower(){const wasDisabled=toggle.disabled;toggle.disabled=['power-off','maintenance-checking','maintenance-active'].some(c=>document.body.classList.contains(c));toggle.title=toggle.disabled?'Encendé la radio para abrir el menú':'Menú';if(toggle.disabled){setMenu(false);if(dialog.open)dialog.close();endSpot()}else if(wasDisabled||!lastNewsPoll)pollNews(true)}
+function syncMenuPower(){const wasDisabled=toggle.disabled;toggle.disabled=['power-off','maintenance-checking','maintenance-active'].some(c=>document.body.classList.contains(c));LRI18n.attr(toggle, "title", toggle.disabled?'Encendé la radio para abrir el menú':'Menú');if(toggle.disabled){setMenu(false);if(dialog.open)dialog.close();endSpot()}else if(wasDisabled||!lastNewsPoll)pollNews(true)}
 new MutationObserver(syncMenuPower).observe(document.body,{attributes:true,attributeFilter:['class']});syncMenuPower();
 const faqImages={0:[['instalar-app.webp','Botón Instalar']],2:[['tema-claro.webp','Modo claro'],['tema-oscuro.webp','Modo oscuro']],4:[['escribir-mensaje.webp','Botón Escribir mensaje'],['formulario-mensaje.webp','Formulario de mensaje']]};
-function addFaqImages(d,i){for(const [file,alt] of faqImages[i]||[]){const img=document.createElement('img');img.alt=alt;img.loading='lazy';img.addEventListener('error',()=>img.remove(),{once:true});img.src='./assets/ayuda/'+file;d.append(img)}}
+function addFaqImages(d,i){for(const [file,alt] of faqImages[i]||[]){const img=document.createElement('img');LRI18n.attr(img, "alt", alt);img.loading='lazy';img.addEventListener('error',()=>img.remove(),{once:true});img.src='./assets/ayuda/'+file;d.append(img)}}
 
-menu.querySelectorAll('[data-lr-page]').forEach(b=>b.addEventListener('click',()=>{setMenu(false);if(b.dataset.lrPage==='help')help();else void news();dialog.showModal()}));
+function updateLanguageMenu(){document.getElementById('lrLanguageCurrent').textContent=LRI18n.languages[LRI18n.language].name;}
+function languagePage(){
+ LRI18n.text(title,'Seleccionar idioma');
+ const choices=document.createElement('div');choices.className='lr-language-choices';
+ for(const [code,language] of Object.entries(LRI18n.languages)){
+  const b=document.createElement('button'),label=document.createElement('span'),selected=document.createElement('span');
+  b.type='button';b.lang=code;b.className='lr-language-option';b.setAttribute('aria-pressed',String(code===LRI18n.language));
+  label.textContent=language.flag+' '+language.name;selected.textContent=code===LRI18n.language?'✓':'';selected.setAttribute('aria-hidden','true');
+  b.append(label,selected);choices.append(b);
+  b.addEventListener('click',()=>{LRI18n.setLanguage(code);dialog.close();});
+ }
+ content.replaceChildren(choices);
+}
+updateLanguageMenu();
+document.addEventListener('laroca:language',()=>{updateLanguageMenu();updateNewsBadge();});
+menu.querySelectorAll('[data-lr-page]').forEach(b=>b.addEventListener('click',()=>{setMenu(false);dialog.dataset.page=b.dataset.lrPage;if(b.dataset.lrPage==='help')help();else if(b.dataset.lrPage==='language')languagePage();else void news();dialog.showModal()}));
 })();
 </script>
-  <script type="module" src="./push.js?v=1"></script>
+  <script type="module" src="./push.js?v=2"></script>
 </body>
 </html>
