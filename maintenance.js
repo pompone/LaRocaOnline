@@ -23,7 +23,7 @@ window.LRI18n ||= {
   let active = false;
   let sequence = 0;
   window.laRocaMaintenanceBlocked = false; // Permitir reproducción mientras se consulta el estado inicial.
-  function requestState() {
+  function requestState(language) {
     return new Promise((resolve, reject) => {
       const callback = "laRocaMaintenanceCb" + (++sequence);
       const node = document.createElement("script");
@@ -39,13 +39,14 @@ window.LRI18n ||= {
       window[callback] = data => finish(null, data);
       node.onerror = () => finish(new Error("No se pudo consultar el estado"));
       const timer = setTimeout(() => finish(new Error("Consulta agotada")), TIMEOUT_MS);
-      node.src = ENDPOINT + "?accion=estadoMantenimiento&callback=" + callback + "&t=" + Date.now();
+      node.src = ENDPOINT + "?accion=estadoMantenimiento&callback=" + callback + "&idioma=" + encodeURIComponent(language) + "&t=" + Date.now();
       document.head.appendChild(node);
     });
   }
   async function check() {
     try {
-      const result = await requestState();
+      const language = LRI18n.language;
+      const result = await requestState(language);
       if (!result || result.ok !== true || typeof result.mantenimiento !== "boolean") {
         throw new Error("Respuesta inválida");
       }
@@ -55,7 +56,7 @@ window.LRI18n ||= {
         document.body.classList.add("maintenance-active");
         document.body.classList.remove("maintenance-checking");
         LRI18n.text(signal, "LA ROCA ONLINE · EN MANTENIMIENTO");
-        if (result.mensaje) LRI18n.rawText(message, String(result.mensaje));
+        if (result.mensaje) LRI18n.rawText(message, String(language === LRI18n.language && typeof result.mensajeTraducido === "string" ? result.mensajeTraducido : result.mensaje));
         else LRI18n.text(message, "Estamos realizando tareas de mantenimiento. Volveremos pronto.");
         LRI18n.text(hint, "Esta pantalla se actualizará automáticamente.");
         if (typeof window.laRocaStopForMaintenance === "function") {
@@ -82,6 +83,7 @@ window.LRI18n ||= {
       // Si ya se conoce el estado, se conserva ante fallas temporales.
     }
   }
+  document.addEventListener("laroca:language", () => { void check(); });
   void check();
   setInterval(() => { if (!document.hidden) void check(); }, INTERVAL_MS);
   document.addEventListener("visibilitychange", () => {
