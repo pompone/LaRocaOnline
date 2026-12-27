@@ -30,7 +30,7 @@ try {
   console.warn("FCM no disponible en el Service Worker:", error?.name, error?.message, error);
 }
 
-const CACHE_NAME = "la-roca-v64";
+const CACHE_NAME = "la-roca-v65";
 
 const ASSETS = [
   "./",
@@ -38,6 +38,8 @@ const ASSETS = [
   "./style.css",
   "./script.js",
   "./message-audio.js",
+  "./i18n.js",
+  "./push.js",
   "./maintenance.js",
   "./online.js",
   "./firebase-config.js",

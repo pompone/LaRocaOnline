@@ -1,3 +1,15 @@
+/* Si una caché antigua aún no tiene el diccionario, mantener la radio en español. */
+window.LRI18n ||= {
+  t(key, values = {}) { return String(key ?? "").replace(/\{(\w+)\}/g, (m,k) => {
+    if (!Object.prototype.hasOwnProperty.call(values || {}, k)) return m;
+    const v = values[k]; return String(typeof v === "function" ? v() : v ?? "");
+  }); },
+  text(node,key,values) { node.textContent = this.t(key,values); },
+  attr(node,name,key,values) { node.setAttribute(name,this.t(key,values)); },
+  rawText(node,value) { node.textContent = value; },
+  clearText() {}, scanStatic() {}, locale:()=>"es-AR",
+  languages:{es:{name:"Español",flag:"🇦🇷",locale:"es-AR"}}, language:"es", setLanguage:()=>false
+};
 /* Grabaciones de oyentes de La Roca Online. Sin almacenar voz en el navegador. */
 (() => {
   "use strict";
@@ -88,7 +100,7 @@
     const make = (tag, cls, label) => {
       const node = document.createElement(tag);
       node.className = cls;
-      if (label) node.setAttribute("aria-label", label);
+      if (label) LRI18n.attr(node, "aria-label", label);
       return node;
     };
     const root = make("div", "voice-controls", "Reproductor de audio");
@@ -142,17 +154,17 @@
       const playing = !media.paused && !media.ended && !failed;
       play.classList.toggle("is-playing", playing);
       play.classList.toggle("is-waiting", waiting && available && !failed);
-      play.setAttribute("aria-label", playing ? "Pausar audio" : "Reproducir audio");
-      play.title = playing ? "Pausar" : "Reproducir";
+      LRI18n.attr(play, "aria-label", playing ? "Pausar audio" : "Reproducir audio");
+      LRI18n.attr(play, "title", playing ? "Pausar" : "Reproducir");
       play.disabled = !available || disabled || failed;
       seek.disabled = !available || disabled || failed || !total || media.readyState < 1;
       seek.value = String(Math.round(progress * 1000));
-      seek.setAttribute("aria-valuetext", formatTime(elapsed) + " de " + (total ? formatTime(total) : "duración desconocida"));
+      LRI18n.attr(seek, "aria-valuetext", total ? "{elapsed} de {total}" : "{elapsed} de duración desconocida", {elapsed:formatTime(elapsed), total:formatTime(total)});
       for (let i = 0; i < bars.length; i++) bars[i].classList.toggle("is-played", (i + 0.5) / bars.length <= progress);
       time.textContent = formatTime(elapsed) + " / " + (total ? formatTime(total) : "--:--");
       rate.disabled = !available || disabled || failed;
       rate.textContent = media.playbackRate + "×";
-      rate.setAttribute("aria-label", "Velocidad " + media.playbackRate + "×. Cambiar velocidad");
+      LRI18n.attr(rate, "aria-label", "Velocidad {rate}×. Cambiar velocidad", {rate: media.playbackRate});
     }
 
     async function playAudio() {
@@ -268,13 +280,13 @@
     function refresh() {
       section.hidden = !(enabled && canRecord);
       start.disabled = sending || !enabled || ["requesting","stopping","processing"].includes(state);
-      start.textContent = state === "recording" ? "⏹ Detener grabación" : state === "ready" ? "🎙 Volver a grabar" : "🎙 Grabar audio";
+      LRI18n.text(start, state === "recording" ? "⏹ Detener grabación" : state === "ready" ? "🎙 Volver a grabar" : "🎙 Grabar audio");
       cancel.hidden = state === "idle";
       cancel.disabled = sending;
       previewControls.element.hidden = state !== "ready";
       previewControls.setDisabled(sending);
       timer.hidden = state !== "recording";
-      hint.textContent = "Hasta "+maxSeconds+" segundos. "+(pending ? "Se revisará antes de publicarlo." : "Se publicará automáticamente.")+" Evitá compartir datos privados.";
+      LRI18n.text(hint, pending ? "Hasta {n} segundos. Se revisará antes de publicarlo. Evitá compartir datos privados." : "Hasta {n} segundos. Se publicará automáticamente. Evitá compartir datos privados.", {n:maxSeconds});
       onChange();
     }
     function stopTracks() {
@@ -300,13 +312,13 @@
       stopTracks();
       releasePreview();
       state = "idle";
-      status.textContent = message;
+      LRI18n.text(status, message);
       refresh();
     }
     function stopRecording() {
       if (state !== "recording" || !recorder) return;
       state = "stopping";
-      status.textContent = "Preparando audio…";
+      LRI18n.text(status, "Preparando audio…");
       refresh();
       clearInterval(tick); clearTimeout(deadline);
       try {
@@ -320,7 +332,7 @@
       clear();
       const current = ++generation;
       state = "requesting";
-      status.textContent = "Esperando permiso del micrófono…";
+      LRI18n.text(status, "Esperando permiso del micrófono…");
       refresh();
       try {
         const mic = await navigator.mediaDevices.getUserMedia({
@@ -359,7 +371,7 @@
             prepared = {mime,base64,solicitudId:uuid(),preview:URL.createObjectURL(blob)};
             previewControls.setBlob(blob, prepared.preview);
             state = "ready";
-            status.textContent = "Audio listo. Podés escucharlo antes de enviar.";
+            LRI18n.text(status, "Audio listo. Podés escucharlo antes de enviar.");
             refresh();
           } catch (error) {
             if (current === generation) clear(error.message || "No se pudo preparar el audio.");
@@ -369,7 +381,7 @@
         state = "recording";
         started = performance.now();
         timer.textContent = "0:00 / "+clock(maxSeconds);
-        status.textContent = "Grabando…";
+        LRI18n.text(status, "Grabando…");
         refresh();
         tick = setInterval(() => {
           const seconds = Math.min(maxSeconds, Math.floor((performance.now()-started)/1000));
@@ -389,7 +401,7 @@
     cancel.addEventListener("click", () => clear("Audio descartado."));
     bindVoicePlayback(preview);
     preview.addEventListener("error", () => {
-      if (state === "ready" && prepared) status.textContent = "No se pudo reproducir la vista previa.";
+      if (state === "ready" && prepared) LRI18n.text(status, "No se pudo reproducir la vista previa.");
     });
     return {
       get prepared(){return prepared;},
@@ -435,10 +447,10 @@
         const element=document.createElement("div");
         element.className="message-audio-player";
         const button=document.createElement("button");
-        button.type="button";button.className="message-audio-load";button.textContent="🔊 Escuchar audio";
+        button.type="button";button.className="message-audio-load";LRI18n.text(button, "🔊 Escuchar audio");
         const audio=document.createElement("audio");
         audio.preload="none";audio.hidden=true;
-        audio.setAttribute("aria-label","Audio del mensaje");
+        LRI18n.attr(audio, "aria-label", "Audio del mensaje");
         const status=document.createElement("small");
         status.setAttribute("role","status");status.setAttribute("aria-live","polite");
         const controls=createVoiceControls(audio);
@@ -449,28 +461,28 @@
         });
         audio.addEventListener("error",()=>{
           if(!item.disposed&&item.url){
-            status.textContent="No se pudo reproducir este formato en tu navegador.";
+            LRI18n.text(status, "No se pudo reproducir este formato en tu navegador.");
           }
         });
         button.addEventListener("click",async()=>{
           if(item.loading||item.disposed)return;
-          item.loading=true;button.disabled=true;status.textContent="Cargando audio…";
+          item.loading=true;button.disabled=true;LRI18n.text(status, "Cargando audio…");
           try{
             const data=await requestAudio(id);
             if(item.disposed)return;
             const blob=audioBlob(data);
             item.url=URL.createObjectURL(blob);
             controls.setBlob(blob,item.url);
-            controls.element.hidden=false;button.hidden=true;status.textContent="";
+            controls.element.hidden=false;button.hidden=true;LRI18n.text(status, "");
             // Safari puede exigir otro gesto después de la descarga asíncrona.
             await controls.playAudio();
             if(!item.disposed && audio.paused && !audio.error)
-              status.textContent="Audio listo. Tocá reproducir.";
+              LRI18n.text(status, "Audio listo. Tocá reproducir.");
           }catch(_){
-            if(!item.disposed)status.textContent="No pudimos cargar el audio. Intentá nuevamente.";
+            if(!item.disposed)LRI18n.text(status, "No pudimos cargar el audio. Intentá nuevamente.");
           }finally{item.loading=false;button.disabled=false;}
         });
-        audio.addEventListener("playing",()=>{status.textContent="";});
+        audio.addEventListener("playing",()=>{LRI18n.text(status, "");});
         element.append(button,audio,controls.element,status);items.set(id,item);
         return element;
       }

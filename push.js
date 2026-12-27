@@ -1,3 +1,15 @@
+/* Si una caché antigua aún no tiene el diccionario, mantener la radio en español. */
+window.LRI18n ||= {
+  t(key, values = {}) { return String(key ?? "").replace(/\{(\w+)\}/g, (m,k) => {
+    if (!Object.prototype.hasOwnProperty.call(values || {}, k)) return m;
+    const v = values[k]; return String(typeof v === "function" ? v() : v ?? "");
+  }); },
+  text(node,key,values) { node.textContent = this.t(key,values); },
+  attr(node,name,key,values) { node.setAttribute(name,this.t(key,values)); },
+  rawText(node,value) { node.textContent = value; },
+  clearText() {}, scanStatic() {}, locale:()=>"es-AR",
+  languages:{es:{name:"Español",flag:"🇦🇷",locale:"es-AR"}}, language:"es", setLanguage:()=>false
+};
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getMessaging, getToken, deleteToken, isSupported, onMessage } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js";
@@ -17,7 +29,7 @@ function render(message) {
   icon.textContent = blocked ? "🔕" : active ? "🔔" : "🔕";
   icon.style.color = blocked ? "#ef4444" : active ? "#22c55e" : "#94a3b8";
   icon.style.filter = active && !blocked ? "drop-shadow(0 0 5px #22c55e)" : "grayscale(1)";
-  label.textContent = message || (blocked ? "Permiso bloqueado · revisar navegador" : active ? "Activadas · tocar para desactivar" : "Desactivadas · tocar para activar");
+  LRI18n.text(label, message || (blocked ? "Permiso bloqueado · revisar navegador" : active ? "Activadas · tocar para desactivar" : "Desactivadas · tocar para activar"));
 }
 
 function getIdentity() {
@@ -75,7 +87,7 @@ async function toggle() {
     }
   } catch (error) {
     detail = "No se pudo completar · volver a intentar";
-    alert("Notificaciones: " + (error.message || "No se pudo completar la operación."));
+    alert(LRI18n.t("Notificaciones") + ": " + LRI18n.t(error.message || "No se pudo completar la operación."));
   } finally {
     busy = false;
     render(detail);
