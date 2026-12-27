@@ -406,6 +406,7 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
         <div id="messagesListView" class="messages-view">
           
           <div id="messagesList" class="messages-list" aria-live="polite"><p class="messages-empty">Cargando mensajes...</p></div>
+          <small id="messageTranslationStatus" role="status" aria-live="polite" hidden></small>
           <button id="messagesBackPageBtn" class="messages-action" type="button" hidden>← Volver a los más nuevos</button>
           <button id="messagesMoreBtn" class="messages-action" type="button" hidden>Ver más mensajes →</button>
           <button id="messagesComposeBtn" class="messages-action" type="button">✉ Escribir mensaje</button>
@@ -710,6 +711,84 @@ window.LRI18n ||= {
     let messagesHasMore = false;
     let messagesUpdatedAt = 0;
     let messagesRequest = null;
+
+    // Solo representación: no reemplazar mensaje.mensaje (se usa para confirmar envíos).
+    let translationsEnabled = false;
+    const messageTranslations = new Map();
+    const translationViews = new Map();
+    const showOriginal = new Set();
+    let translationRequest = null;
+    let lastTranslationFailure = 0;
+    const translationStatus = document.getElementById("messageTranslationStatus");
+    function setTranslationStatus(key = "") {
+      LRI18n.text(translationStatus,key);
+      translationStatus.hidden = !key || !messagesPanel.classList.contains("is-open") || messagesListView.hidden;
+    }
+    function updateTranslationView(message) {
+      const view = translationViews.get(String(message.id));
+      if (!view) return;
+      const found = messageTranslations.get(String(message.id));
+      const translated = found && found.lang === LRI18n.language && found.original === message.mensaje && found.traducido !== message.mensaje;
+      const original = showOriginal.has(String(message.id));
+      view.body.textContent = translated && !original ? found.traducido : message.mensaje;
+      view.meta.hidden = !translated;
+      if (translated) {
+        LRI18n.text(view.label,original ? "Texto original" : "Traducción automática");
+        LRI18n.text(view.button,original ? "Ver traducción" : "Ver original");
+      }
+    }
+    async function translateVisibleMessages() {
+      if (!translationsEnabled || !messagesPanel.classList.contains("is-open") || messagesListView.hidden) return;
+      const language = LRI18n.language;
+      const ids = allMessages.filter(m => {
+        const cached = messageTranslations.get(String(m.id));
+        return m.mensaje.trim() && /\p{L}/u.test(m.mensaje) &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(m.id)) &&
+          !(cached && cached.lang === language && cached.original === m.mensaje);
+      }).map(m=>String(m.id)).slice(0,10);
+      if (!ids.length) { setTranslationStatus(); return; }
+      const key = language + ":" + ids.join(",");
+      if (translationRequest || Date.now() - lastTranslationFailure < 30000) return;
+      const token = {key};
+      translationRequest = token;
+      setTranslationStatus("Traduciendo mensajes…");
+      try {
+        const url = new URL(messagesApi);
+        url.searchParams.set("accion","traduccionesMensajes");
+        url.searchParams.set("idioma",language);
+        url.searchParams.set("ids",ids.join(","));
+        url.searchParams.set("_",String(Date.now()));
+        const data = await messageRequestWithTimeout(url.toString(),{cache:"no-store"},25000,true);
+        if (translationRequest !== token || LRI18n.language !== language) return;
+        if (!data.ok || data.idioma !== language || !Array.isArray(data.traducciones)) throw Error("Translation unavailable");
+        for (const item of data.traducciones) {
+          if (!ids.includes(item.id) || typeof item.original !== "string" || typeof item.traducido !== "string") continue;
+          messageTranslations.set(item.id,{lang:language,original:item.original,traducido:item.traducido});
+        }
+        while (messageTranslations.size > 200) messageTranslations.delete(messageTranslations.keys().next().value);
+        allMessages.forEach(updateTranslationView);
+        const missing=ids.some(id=>{const cached=messageTranslations.get(id);const m=allMessages.find(m=>String(m.id)===id);return m&&(!cached||cached.original!==m.mensaje||cached.lang!==language)});
+        if (missing) lastTranslationFailure=Date.now();
+        setTranslationStatus(missing ? "Algunos mensajes se muestran en su idioma original." : "");
+      } catch (_) {
+        if (translationRequest === token) {
+          lastTranslationFailure=Date.now();
+          setTranslationStatus("Traducción no disponible; se muestran los mensajes originales.");
+        }
+      } finally {
+        if (translationRequest === token) {
+          translationRequest=null;
+          // Si se cambió de página durante una solicitud, completar la página nueva.
+          if (LRI18n.language === language && allMessages.some(m=>m.mensaje.trim()&&!ids.includes(String(m.id))&&!messageTranslations.has(String(m.id)))) {
+            void translateVisibleMessages();
+          }
+        }
+      }
+    }
+    document.addEventListener("laroca:language",()=>{
+      messageTranslations.clear(); showOriginal.clear(); translationRequest=null; lastTranslationFailure=0;
+      allMessages.forEach(updateTranslationView);setTranslationStatus();void translateVisibleMessages();
+    });
     let messagesGeneration = 0;
     // Identificador local anónimo: un Like por navegador y mensaje.
     function getLikeDeviceId() {
@@ -779,6 +858,7 @@ window.LRI18n ||= {
       const previousScroll = messagesList.scrollTop;
       LRI18n.clearText(messagesList);
       messagesList.replaceChildren();
+      translationViews.clear();
       if (!allMessages.length) {
         const p = document.createElement("p");
         p.className = "messages-empty";
@@ -816,7 +896,19 @@ window.LRI18n ||= {
         if (likeButton.disabled) likeButton.style.opacity = ".75";
         likeButton.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); void sendMessageLike(message, likeButton); });
         entry.append(heading);
-        if (message.mensaje) entry.append(body);
+        if (message.mensaje) {
+          entry.append(body);
+          const meta=document.createElement("div"),label=document.createElement("small"),originalButton=document.createElement("button");
+          meta.className="message-translation-meta";meta.hidden=true;originalButton.type="button";
+          originalButton.addEventListener("click",()=>{
+            const id=String(message.id);
+            if(showOriginal.has(id))showOriginal.delete(id);else showOriginal.add(id);
+            updateTranslationView(message);
+          });
+          meta.append(label,originalButton);entry.append(meta);
+          translationViews.set(String(message.id),{body,meta,label,button:originalButton});
+          updateTranslationView(message);
+        }
         if (message.imagenUrl && /^https:\/\/drive\.google\.com\/thumbnail\?id=/.test(message.imagenUrl)) {
           const photoLink = document.createElement("button");
           photoLink.type = "button";
@@ -839,6 +931,7 @@ window.LRI18n ||= {
       }
       messagesList.scrollTop = previousScroll;
       updateMoreButton();
+      void translateVisibleMessages();
     }
     async function messageRequestWithTimeout(url, options, timeout, parseJson = false) {
       const controller = new AbortController();
@@ -893,6 +986,7 @@ window.LRI18n ||= {
           }
           if (generation !== messagesGeneration || requestedPage !== messagesPage) return;
           allMessages = data.mensajes.filter(m => m && typeof m.mensaje === "string");
+          translationsEnabled = data.traduccionesHabilitadas === true;
           audioComposer?.setCapability(data);
           messagesHasMore = data.hayMas;
           messagesUpdatedAt = Date.now();
@@ -1127,6 +1221,7 @@ window.LRI18n ||= {
       // Los mensajes solo pueden abrirse con la radio encendida.
       if (open && document.body.classList.contains("power-off")) return;
       if (!open) {
+        setTranslationStatus();
         closeMessageImageViewer();
         audioComposer?.leave();
         audioPlayers?.clear();
@@ -1372,19 +1467,42 @@ function safeNewsHtml(html){
  }
  for(const c of template.content.childNodes)append(c,fragment);return fragment;
 }
-function renderNews(data){
+function newsBody(data){
  const body=document.createElement('div');body.className='lr-news-body';
  if(!data.hayNovedades)body.append(p('Por el momento no hay novedades.'));
  else if(data.formato==='html'&&typeof data.contenido==='string'&&data.contenido.length<=45000){
   body.append(safeNewsHtml(data.contenido));
   if(!body.textContent.trim()&&!body.querySelector('img')){if(data.info.trim())body.append(p(data.info,false));else throw Error('Contenido inválido')}
  }else body.append(p(data.info,false));
- content.replaceChildren(body);
+ return body;
+}
+function renderNews(data){content.replaceChildren(newsBody(data));}
+async function translateNews(data,generation){
+ if(!data.hayNovedades||!data.info.trim())return;
+ const language=LRI18n.language;
+ const status=p('Traduciendo comunicado…');content.append(status);
+ try{
+  const url=new URL('https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec');
+  url.searchParams.set('accion','traduccionNovedades');url.searchParams.set('idioma',language);url.searchParams.set('version',data.version);url.searchParams.set('_',Date.now());
+  const response=await messageRequestWithTimeout(url.toString(),{cache:'no-store'},25000,true);
+  if(generation!==newsViewGeneration||!dialog.open||dialog.dataset.page!=='news'||LRI18n.language!==language)return;
+  if(!response.ok||response.idioma!==language||response.version!==data.version||!response.disponible||typeof response.contenido!=='string'||!response.contenido.trim()||!['html','texto'].includes(response.formato))throw Error('Translation unavailable');
+  status.remove();if(!response.cambiado)return;
+  const original=newsBody(data);
+  const translated=newsBody({...data,formato:response.formato,contenido:response.contenido,info:response.formato==='texto'?response.contenido:data.info});
+  // Si el traductor alteró imágenes o enlaces, conservar el comunicado seguro original.
+  const refs=el=>[...el.querySelectorAll('img,a[href]')].map(n=>n.src||n.href).sort();
+  if(JSON.stringify(refs(original))!==JSON.stringify(refs(translated)))throw Error('Changed links');
+  const meta=document.createElement('div'),label=document.createElement('small'),button=document.createElement('button');
+  meta.className='message-translation-meta';button.type='button';meta.append(label,button);
+  let show=false;const display=()=>{LRI18n.text(label,show?'Texto original':'Traducción automática');LRI18n.text(button,show?'Ver traducción':'Ver original');content.replaceChildren(show?original:translated,meta)};
+  button.addEventListener('click',()=>{show=!show;display()});display();
+ }catch(_){if(generation===newsViewGeneration&&dialog.open&&dialog.dataset.page==='news'){LRI18n.text(status,'Traducción no disponible; se muestra el comunicado original.');if(!status.isConnected)content.append(status);}}
 }
 async function news(){
  const generation=++newsViewGeneration;
  LRI18n.text(title, 'Novedades e información');const status=p('Cargando novedades…');content.replaceChildren(status);
- try{const data=await fetchNews();if(generation!==newsViewGeneration||!dialog.open||dialog.dataset.page!=='news')return;renderNews(data);markNewsRead(data)}
+ try{const data=await fetchNews();if(generation!==newsViewGeneration||!dialog.open||dialog.dataset.page!=='news')return;renderNews(data);markNewsRead(data);void translateNews(data,generation)}
  catch{if(generation===newsViewGeneration&&dialog.open&&dialog.dataset.page==='news')LRI18n.text(status, 'No se pudieron cargar las novedades. Intentá nuevamente.');}
 }
 let lastNewsPoll=0;
