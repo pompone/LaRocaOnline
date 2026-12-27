@@ -1815,3 +1815,13 @@ html[data-theme="light"] .messages-form .voice-controls .voice-seek {
   outline-offset: 2px;
 }
 #lrMenu button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Identificar claramente la traducción automática y permitir ver el texto original. */
+#messageTranslationStatus { font-size: .76rem; color: inherit; opacity: .85; }
+#messageTranslationStatus[hidden], .message-translation-meta[hidden] { display:none!important; }
+.message-translation-meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:5px 0 9px; }
+.message-translation-meta small { font-size:.73rem; opacity:.82; }
+.message-translation-meta button, #lrDialog .message-translation-meta button {
+  background:transparent; color:inherit; font:inherit; font-size:.74rem;
+  border:1px solid currentColor; border-radius:6px; padding:4px 7px; cursor:pointer;
+}
