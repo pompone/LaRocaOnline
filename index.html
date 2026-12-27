@@ -79,7 +79,7 @@
   <link rel="icon" href="./icons/favicon.ico?v=11" sizes="any" />
   <link rel="icon" href="./icons/favicon-48.png?v=11" type="image/png" sizes="48x48" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=11" />
-  <link rel="stylesheet" href="./style.css?v=56" />
+  <link rel="stylesheet" href="./style.css?v=57" />
   <style>
     /* Refuerzo para el botón cerrar, incluso si la hoja externa quedó en caché. */
     #messagesCloseBtn:hover, #messagesCloseBtn:active {
@@ -430,9 +430,11 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
             <div class="message-photo-choices">
               <label class="message-photo-choice" for="messagePhoto">🖼️ Galería</label>
               <label class="message-photo-choice message-camera-choice" for="messageCamera">📷 Tomar foto</label>
+              <button id="emojiToggleBtn" class="emoji-toggle" type="button" aria-expanded="false" aria-controls="emojiPicker" aria-label="Elegir emoji">😊 Emojis</button>
             </div>
             <input id="messagePhoto" class="message-photo-input" type="file" accept="image/*" aria-describedby="messagePhotoHint" />
             <input id="messageCamera" class="message-photo-input" type="file" accept="image/*" capture="environment" aria-label="Tomar una fotografía con la cámara" aria-describedby="messagePhotoHint" />
+            <div id="emojiPicker" class="emoji-picker" hidden aria-label="Elegir un emoji"></div>
             <small id="messagePhotoHint" class="message-photo-hint">La imagen se optimizará automáticamente a WebP (máximo 400 KB).</small>
             <div id="messagePhotoPreview" class="message-photo-preview" hidden>
               <img id="messagePhotoPreviewImage" alt="Vista previa de la fotografía seleccionada" />
@@ -449,10 +451,6 @@ html[data-theme="light"] #lrContent .lr-news-body a{color:#1d4ed8}
               <audio id="messageAudioPreview" controls preload="none" hidden aria-label="Escuchar tu grabación"></audio>
               <small id="messageAudioStatus" role="status" aria-live="polite"></small>
             </section>
-            <div class="emoji-picker-wrap">
-              <button id="emojiToggleBtn" class="emoji-toggle" type="button" aria-expanded="false" aria-controls="emojiPicker" aria-label="Elegir emoji">😊 Emojis</button>
-              <div id="emojiPicker" class="emoji-picker" hidden aria-label="Elegir un emoji"></div>
-            </div>
             <div class="messages-form-actions">
               <button id="messagesBackBtn" class="messages-back" type="button">← Volver</button>
               <button id="messageSendBtn" type="button" style="cursor:pointer;opacity:1;background:#e8bd69;color:#142b52">Enviar mensaje</button>

@@ -1189,7 +1189,6 @@ body.power-off .icon-btn.power {
 .messages-close:focus-visible { outline: 2px solid #ef4444; outline-offset: 3px; }
 
 /* Selector de emojis en el formulario de mensajes */
-.emoji-picker-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .messages-form .emoji-toggle { justify-self: start; opacity: 1; cursor: pointer; border: 1px solid rgba(255,209,107,.7); border-radius: 10px; padding: 7px 12px; background: rgba(255,255,255,.12); color: #fff; font: inherit; }
 .emoji-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; width: 100%; padding: 9px; border: 1px solid rgba(255,209,107,.4); border-radius: 12px; background: #17365f; }
 .emoji-picker[hidden] { display: none; }
@@ -1329,12 +1328,13 @@ body:not(.power-off) .donation-toggle:not(:disabled) { background:#e8bd69; color
 @media (prefers-reduced-motion: reduce) { #messageSendStatus.is-sending::before { animation: none; } }
 
 /* Selección de fotos desde galería o cámara en móviles. */
-.message-photo-choices { display: flex; gap: 10px; flex-wrap: wrap; margin: 2px 0 6px; }
+.message-photo-choices { display: flex; gap: 6px; margin: 2px 0 6px; }
+.message-photo-choices > .message-photo-choice, .messages-form .message-photo-choices > .emoji-toggle { flex: 0 1 auto; min-width: 0; padding: 8px; text-align: center; font-size: .85rem; line-height: 1.3; overflow-wrap: anywhere; }
 .message-photo-choice { display: inline-flex; justify-content: center; align-items: center; gap: 6px; padding: 8px 13px; border: 1px solid #e8bd69; border-radius: 10px; background: #24477e; color: #fff; font-weight: 650; font-size: .88rem; line-height: 1.3; cursor: pointer; }
 .message-photo-choice:hover { background: #315a96; }
 .message-photo-choice:focus-within { outline: 3px solid #ffdb8a; outline-offset: 2px; }
 .message-photo-input { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
-.message-photo-choices:has(+ #messagePhoto:disabled) { opacity: .55; pointer-events: none; }
+.message-photo-choices:has(+ #messagePhoto:disabled) > .message-photo-choice { opacity: .55; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) { .message-camera-choice { display: none; } }
 
 
