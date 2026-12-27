@@ -1171,31 +1171,31 @@ body.power-off .icon-btn.power {
 .messages-close { flex: none; width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.45); border-radius: 10px; background: rgba(255,255,255,.12); color: #fff; font-size: 1.65rem; line-height: 1; }
 .messages-view[hidden] { display: none !important; }
 .messages-list { min-height: 160px; max-height: 45dvh; overflow-y: auto; padding: 16px; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; background: rgba(255,255,255,.07); }
-/* Barra de desplazamiento de mensajes en escritorio y móviles. */
-.messages-panel {
+/* Barras de desplazamiento de mensajes y paneles del menú, en escritorio y móviles. */
+.messages-panel, #lrDialog {
   --message-scroll-track: #17365f;
   --message-scroll-thumb: #e8bd69;
 }
-html[data-theme="light"] .messages-panel {
+html[data-theme="light"] .messages-panel, html[data-theme="light"] #lrDialog {
   --message-scroll-track: #e4f1ff;
   --message-scroll-thumb: #a67420;
 }
-.messages-panel, .messages-list {
+.messages-panel, .messages-list, #lrDialog {
   scrollbar-width: thin;
   scrollbar-color: var(--message-scroll-thumb) var(--message-scroll-track);
 }
 /* Compatibilidad con navegadores WebKit/Blink anteriores. */
-:is(.messages-panel, .messages-list)::-webkit-scrollbar { width: 8px; }
-:is(.messages-panel, .messages-list)::-webkit-scrollbar-track {
+:is(.messages-panel, .messages-list, #lrDialog)::-webkit-scrollbar { width: 8px; }
+:is(.messages-panel, .messages-list, #lrDialog)::-webkit-scrollbar-track {
   background: var(--message-scroll-track);
   border-radius: 10px;
 }
-:is(.messages-panel, .messages-list)::-webkit-scrollbar-thumb {
+:is(.messages-panel, .messages-list, #lrDialog)::-webkit-scrollbar-thumb {
   background: var(--message-scroll-thumb);
   border: 1px solid var(--message-scroll-track);
   border-radius: 10px;
 }
-:is(.messages-panel, .messages-list)::-webkit-scrollbar-button {
+:is(.messages-panel, .messages-list, #lrDialog)::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
@@ -1212,10 +1212,10 @@ html[data-theme="light"] .messages-panel {
 .messages-action[hidden] { display: none; }
 .messages-retry { width: 100%; padding: 10px; border: 1px solid #ffd16b; border-radius: 9px; color: #fff; background: transparent; }
 
-/* Resaltar el cierre de mensajes al pasar el puntero. */
-.messages-close { cursor: pointer; transition: background .2s ease, border-color .2s ease, color .2s ease; }
-.messages-close:hover { background: #b91c1c; border-color: #ef4444; color: #fff; }
-.messages-close:focus-visible { outline: 2px solid #ef4444; outline-offset: 3px; }
+/* Resaltar el cierre de mensajes y paneles del menú al pasar el puntero. */
+.messages-close, #lrDialog #lrClose { cursor: pointer; transition: background .2s ease, border-color .2s ease, color .2s ease; }
+.messages-close:hover, #lrDialog #lrClose:hover { background: #b91c1c; border-color: #ef4444; color: #fff; }
+.messages-close:focus-visible, #lrDialog #lrClose:focus-visible { outline: 2px solid #ef4444; outline-offset: 3px; }
 
 /* Selector de emojis en el formulario de mensajes */
 .messages-form .emoji-toggle { justify-self: start; opacity: 1; cursor: pointer; border: 1px solid rgba(255,209,107,.7); border-radius: 10px; padding: 7px 12px; background: rgba(255,255,255,.12); color: #fff; font: inherit; }
