@@ -1,0 +1,4 @@
+Banderas nacionales (PNG, 100 px): Argentina, Reino Unido, Alemania, Brasil, Italia y Francia.
+Fuente: https://github.com/amnotbusy/flags/tree/master/png100px (fork de hampusborgos/country-flags, imágenes provenientes de Wikimedia Commons).
+Según el README del repositorio, las banderas son de dominio público. Pueden existir restricciones legales sobre su uso.
+Archivos originales incorporados sin modificar. Se sirven desde La Roca Online, sin dependencia de CDN.
