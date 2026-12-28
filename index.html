@@ -79,7 +79,7 @@
   <link rel="icon" href="./icons/favicon.ico?v=11" sizes="any" />
   <link rel="icon" href="./icons/favicon-48.png?v=11" type="image/png" sizes="48x48" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=11" />
-  <link rel="stylesheet" href="./style.css?v=61" />
+  <link rel="stylesheet" href="./style.css?v=62" />
   <style>
     /* Refuerzo para el botón cerrar, incluso si la hoja externa quedó en caché. */
     #messagesCloseBtn:hover, #messagesCloseBtn:active {
@@ -1539,10 +1539,17 @@ function updateLanguageMenu(){document.getElementById('lrLanguageCurrent').textC
 function languagePage(){
  LRI18n.text(title,'Seleccionar idioma');
  const choices=document.createElement('div');choices.className='lr-language-choices';
+ const flagCountries={es:'ar',en:'gb',de:'de',pt:'br',it:'it',fr:'fr'};
  for(const [code,language] of Object.entries(LRI18n.languages)){
   const b=document.createElement('button'),label=document.createElement('span'),selected=document.createElement('span');
   b.type='button';b.lang=code;b.className='lr-language-option';b.setAttribute('aria-pressed',String(code===LRI18n.language));
-  label.textContent=language.flag+' '+language.name;selected.textContent=code===LRI18n.language?'✓':'';selected.setAttribute('aria-hidden','true');
+  label.className='lr-language-label';
+  const country=flagCountries[code];
+  if(country){
+   const flag=document.createElement('img');flag.className='lr-language-flag';flag.alt='';
+   flag.addEventListener('error',()=>flag.remove(),{once:true});flag.src='./icons/flags/'+country+'.png';label.append(flag);
+  }
+  label.append(document.createTextNode(language.name));selected.textContent=code===LRI18n.language?'✓':'';selected.setAttribute('aria-hidden','true');
   b.append(label,selected);choices.append(b);
   b.addEventListener('click',()=>{LRI18n.setLanguage(code);dialog.close();});
  }

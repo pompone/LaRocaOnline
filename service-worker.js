@@ -30,7 +30,7 @@ try {
   console.warn("FCM no disponible en el Service Worker:", error?.name, error?.message, error);
 }
 
-const CACHE_NAME = "la-roca-v66";
+const CACHE_NAME = "la-roca-v67";
 
 const ASSETS = [
   "./",
@@ -51,7 +51,13 @@ const ASSETS = [
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
   "./icons/logo-la-roca.png",
-  "./icons/ministerio.png"
+  "./icons/ministerio.png",
+  "./icons/flags/ar.png",
+  "./icons/flags/gb.png",
+  "./icons/flags/de.png",
+  "./icons/flags/br.png",
+  "./icons/flags/it.png",
+  "./icons/flags/fr.png"
 ];
 
 self.addEventListener("install", (event) => {

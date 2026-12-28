@@ -1876,6 +1876,20 @@ html[data-theme="light"] .messages-form .voice-controls .voice-seek {
   min-height: 46px;
   padding: 10px 14px;
 }
+#lrDialog .lr-language-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#lrDialog .lr-language-flag {
+  display: block;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 18px;
+  object-fit: contain;
+}
 #lrDialog .lr-language-option[aria-pressed="true"] {
   border-color: #e8bd69;
   box-shadow: inset 0 0 0 1px #e8bd69;
