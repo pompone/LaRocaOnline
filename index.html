@@ -741,6 +741,7 @@ window.LRI18n ||= {
     async function translateVisibleMessages() {
       if (!translationsEnabled || !messagesPanel.classList.contains("is-open") || messagesListView.hidden) return;
       const language = LRI18n.language;
+      if (language === "es") { setTranslationStatus(); return; }
       const ids = allMessages.filter(m => {
         const cached = messageTranslations.get(String(m.id));
         return m.mensaje.trim() && /\p{L}/u.test(m.mensaje) &&
@@ -1384,7 +1385,7 @@ window.LRI18n ||= {
     };
   </script>
   <script async src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
-  <script src="./maintenance.js?v=3"></script>
+  <script src="./maintenance.js?v=4"></script>
   <script src="./script.js?v=28"></script>
   <script type="module" src="./online.js?v=3"></script>
 <div id="lrSpotTour" hidden><div id="lrSpotHole"></div><section id="lrSpotBox" role="dialog" aria-modal="true" aria-labelledby="lrSpotTitle"><span id="lrSpotCount"></span><h3 id="lrSpotTitle"></h3><p id="lrSpotText"></p><footer><button type="button" id="lrSpotClose">Salir</button><button type="button" id="lrSpotPrev">Anterior</button><button type="button" id="lrSpotNext">Siguiente</button></footer></section></div>
@@ -1481,6 +1482,7 @@ function renderNews(data){content.replaceChildren(newsBody(data));}
 async function translateNews(data,generation){
  if(!data.hayNovedades||!data.info.trim())return;
  const language=LRI18n.language;
+ if(language==='es')return;
  const status=p('Traduciendo comunicado…');content.append(status);
  try{
   const url=new URL('https://script.google.com/macros/s/AKfycbx0-d8po6vpmYUR62a36cSUv1dWK_cEFmFVp6CwUE6h3yPJcEVzoB_HOIGk-P7rOd6tlw/exec');
