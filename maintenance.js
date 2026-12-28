@@ -39,7 +39,8 @@ window.LRI18n ||= {
       window[callback] = data => finish(null, data);
       node.onerror = () => finish(new Error("No se pudo consultar el estado"));
       const timer = setTimeout(() => finish(new Error("Consulta agotada")), TIMEOUT_MS);
-      node.src = ENDPOINT + "?accion=estadoMantenimiento&callback=" + callback + "&idioma=" + encodeURIComponent(language) + "&t=" + Date.now();
+      const translationParam = language === "es" ? "" : "&idioma=" + encodeURIComponent(language);
+      node.src = ENDPOINT + "?accion=estadoMantenimiento&callback=" + callback + translationParam + "&t=" + Date.now();
       document.head.appendChild(node);
     });
   }
@@ -56,7 +57,7 @@ window.LRI18n ||= {
         document.body.classList.add("maintenance-active");
         document.body.classList.remove("maintenance-checking");
         LRI18n.text(signal, "LA ROCA ONLINE · EN MANTENIMIENTO");
-        if (result.mensaje) LRI18n.rawText(message, String(language === LRI18n.language && typeof result.mensajeTraducido === "string" ? result.mensajeTraducido : result.mensaje));
+        if (result.mensaje) LRI18n.rawText(message, String(language !== "es" && language === LRI18n.language && typeof result.mensajeTraducido === "string" ? result.mensajeTraducido : result.mensaje));
         else LRI18n.text(message, "Estamos realizando tareas de mantenimiento. Volveremos pronto.");
         LRI18n.text(hint, "Esta pantalla se actualizará automáticamente.");
         if (typeof window.laRocaStopForMaintenance === "function") {
