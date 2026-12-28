@@ -296,8 +296,8 @@ Traducción no disponible; se muestra el comunicado original.¦Translation unava
   const supported = code => Object.prototype.hasOwnProperty.call(languages, code);
   let saved;
   try { saved = localStorage.getItem(STORAGE); } catch (_) {}
-  const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language || "es"];
-  let language = supported(saved) ? saved : browserLanguages.map(x=>String(x).toLowerCase().split("-")[0]).find(supported) || "es";
+  // Español por defecto; conservar solamente una selección explícita del usuario.
+  let language = supported(saved) ? saved : "es";
   document.documentElement.lang = languages[language].locale;
   const textBindings = new WeakMap(), attrBindings = new WeakMap();
   function t(key, values = {}) {
